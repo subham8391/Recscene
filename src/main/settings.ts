@@ -44,6 +44,7 @@ export class SettingsService {
     ipcMain.handle('settings:open', (_e, tab?: SettingsTab) => this.open(tab))
     ipcMain.handle('settings:openPane', (_e, pane: string) => shell.openExternal(PANES[pane] ?? PANES['screen']!))
     ipcMain.handle('settings:openAppData', () => shell.openPath(app.getPath('userData')))
+    ipcMain.handle('settings:openLogs', () => shell.openPath(app.getPath('logs')))
     ipcMain.handle('settings:openChangelog', () => this.openChangelog())
     ipcMain.handle('settings:reset', () => this.reset())
     ipcMain.handle('settings:copyDiagnostics', () => this.copyDiagnostics())

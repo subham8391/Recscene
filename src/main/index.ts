@@ -9,6 +9,8 @@ import { SpeakerNotes } from './notes'
 import { Picker } from './picker'
 import { ProjectService, registerMediaScheme } from './project'
 import { Preferences } from './preferences'
+import { FileLog } from './log'
+import { settingsFrom } from '@core/settings'
 import { projectsRoot, RecordingService, setProjectsFolderSource } from './recording'
 import { offerRecovery } from './recovery'
 import { LibraryService } from './library'
@@ -36,6 +38,7 @@ let notes: SpeakerNotes | null = null
 let environment: RecordingEnvironment | null = null
 let projects: ProjectService | null = null
 let prefsStore: Preferences | null = null
+let fileLog: FileLog | null = null
 let exporter: ExportService | null = null
 let library: LibraryService | null = null
 let music: MusicService | null = null
@@ -64,6 +67,7 @@ function createMainWindow(): BrowserWindow {
     backgroundColor: '#0E0F11',
     webPreferences: { preload: preloadPath(), sandbox: true, contextIsolation: true, nodeIntegration: false }
   })
+  fileLog?.attach(window.webContents, 'editor')
   window.on('ready-to-show', () => window.show())
   window.on('closed', () => {
     if (mainWindow === window) mainWindow = null
@@ -174,6 +178,9 @@ ipcMain.handle('app:projectsRoot', () => projectsRoot())
 void app.whenReady().then(() => {
   const prefs = new Preferences(join(app.getPath('userData'), 'preferences.json'))
   prefsStore = prefs
+  fileLog = new FileLog(app.getPath('logs'), () => settingsFrom(prefs.all()).logLevel)
+  fileLog.captureConsole()
+  console.info(`Recscene ${app.getVersion()} started`)
   setProjectsFolderSource(() => prefs.get('projectsFolderPath'))
   recording = new RecordingService(prefs)
   widget = new Widget(recording, stopRecording)

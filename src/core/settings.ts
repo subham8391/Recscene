@@ -49,6 +49,10 @@ export interface AppSettings {
   shortcutOverrides: Record<string, string>
   // Advanced
   logLevel: 0 | 1 | 2 | 3
+  /** Spec 266: a panel in the export dialog with per-frame timings. */
+  enableExportDebugWindow: boolean
+  /** Spec 266: source time, frame and zoom over the preview. */
+  enableVideoDebugInfo: boolean
   diagnosticEmail: string
   bypassNetworkCertificateValidation: boolean
   betaUpdates: boolean
@@ -89,6 +93,8 @@ export const defaultSettings: AppSettings = {
   defaultPresetId: null,
   shortcutOverrides: {},
   logLevel: 2,
+  enableExportDebugWindow: false,
+  enableVideoDebugInfo: false,
   diagnosticEmail: '',
   bypassNetworkCertificateValidation: false,
   betaUpdates: false,
@@ -140,6 +146,8 @@ export function settingsFrom(raw: Record<string, unknown>): AppSettings {
     defaultPresetId: typeof raw['defaultPresetId'] === 'string' && raw['defaultPresetId'] ? (raw['defaultPresetId'] as string) : null,
     shortcutOverrides: overrides,
     logLevel: level === 0 || level === 1 || level === 3 ? level : 2,
+    enableExportDebugWindow: bool('enableExportDebugWindow'),
+    enableVideoDebugInfo: bool('enableVideoDebugInfo'),
     diagnosticEmail: typeof raw['diagnosticEmail'] === 'string' ? (raw['diagnosticEmail'] as string) : '',
     bypassNetworkCertificateValidation: bool('bypassNetworkCertificateValidation'),
     betaUpdates: bool('betaUpdates'),

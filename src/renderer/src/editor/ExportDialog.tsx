@@ -41,12 +41,18 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
   const [now, setNow] = useState(() => 0)
   const [renderFps, setRenderFps] = useState(20)
   const [thumb, setThumb] = useState<string | null>(null)
+  /** Spec 266: Settings › Advanced › Debug exports. */
+  const [debug, setDebug] = useState(false)
   const abort = useRef<AbortController | null>(null)
   const project: Project = input.project
   const crop = project.config.recordingCrop
   const rec = project.recording.screen
   const ratio = outputRatio(project.config.defaultOutputAspectRatio, crop ? { width: rec.width * crop.width, height: rec.height * crop.height } : rec, project.config.backgroundPaddingRatio)
   const busy = progress !== null && progress.phase !== 'done' && progress.phase !== 'cancelled' && progress.phase !== 'failed'
+
+  useEffect(() => {
+    void window.recscene.prefs.get().then((raw) => setDebug(raw['enableExportDebugWindow'] === true))
+  }, [])
 
   useEffect(() => {
     void window.recscene.export.settings().then((s) => setSettings(exportSettingsFrom(s.last ?? s.defaults ?? undefined)))
@@ -201,6 +207,9 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
               {showing.phase === 'done' && showing.message && <button type="button" className="btn btn--ghost btn--sm" onClick={() => void window.recscene.export.reveal(showing.message!)}>Show in Finder</button>}
               {showing.phase === 'failed' && <span className="panel__error">{showing.message}</span>}
             </div>
+          )}
+          {debug && showing && (
+            <pre className="export__debug" aria-label="Export debug">{`frame ${showing.frame} / ${showing.frames}  ·  render ${(showing.renderMs ?? 0).toFixed(1)} ms  ·  encoder queue ${showing.queue ?? 0}  ·  ${renderFps.toFixed(1)} fps  ·  ${(now ? (now - showing.startedAt) / 1000 : 0).toFixed(1)} s`}</pre>
           )}
         </div>
       </div>

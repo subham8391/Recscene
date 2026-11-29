@@ -104,6 +104,9 @@ export function formatSeconds(s: number): string {
 }
 
 export interface ExportProgress {
+  /** Spec 266 debug panel: milliseconds spent drawing the last frame and the encoder's queue length. */
+  renderMs?: number
+  queue?: number
   phase: 'preparing' | 'rendering' | 'audio' | 'finishing' | 'done' | 'cancelled' | 'failed'
   frame: number
   frames: number
