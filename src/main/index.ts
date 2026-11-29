@@ -15,6 +15,7 @@ import { projectsRoot, RecordingService, setProjectsFolderSource } from './recor
 import { offerRecovery } from './recovery'
 import { LibraryService } from './library'
 import { MusicService } from './music'
+import { AnalyticsService } from './analytics'
 import { CaptionsService } from './captions'
 import { FacesService } from './faces'
 import { PresetsService } from './presets'
@@ -44,6 +45,8 @@ let exporter: ExportService | null = null
 let library: LibraryService | null = null
 let music: MusicService | null = null
 let captions: CaptionsService | null = null
+let analytics: AnalyticsService | null = null
+let recordedSource = 'display'
 let presets: PresetsService | null = null
 let settings: SettingsService | null = null
 let quickExport: QuickExport | null = null
@@ -203,6 +206,8 @@ void app.whenReady().then(() => {
   })
   recording.on('started', (options: StartOptions) => {
     const t = options.target
+    analytics?.recordingStarted(options)
+    recordedSource = t.kind
     const displayId = t.kind === 'display' ? t.id : t.kind === 'area' ? t.displayId : screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id
     recordedDisplayId = displayId
     widget?.show(displayId)
@@ -217,7 +222,8 @@ void app.whenReady().then(() => {
   })
   // Global shortcuts are registered by the settings service from the (remappable) preferences (spec 66).
   projects = new ProjectService(prefs, () => mainWindow)
-  exporter = new ExportService(prefs, () => recording!.helper, () => mainWindow)
+  analytics = new AnalyticsService(prefs, () => settingsFrom(prefs.all()).analyticsEnabled)
+  exporter = new ExportService(prefs, () => recording!.helper, () => mainWindow, (settings, durationMs, target) => analytics?.exportFinished(settings, durationMs, target))
   library = new LibraryService(prefs, recording, { showResult, importVideo, mainWindow: () => mainWindow, refreshMenu })
   music = new MusicService(() => projects?.currentDir ?? null)
   captions = new CaptionsService(() => recording!.helper, projects)
@@ -234,11 +240,12 @@ void app.whenReady().then(() => {
     globalHandlers: { 'global:record': onRecordShortcut, 'global:flag': optionalShortcuts()[0]!.handler, 'global:prompter': optionalShortcuts()[1]!.handler },
     mainWindows: () => (mainWindow && !mainWindow.isDestroyed() ? [mainWindow] : []),
     projectsFolder: projectsRoot,
-    presetsFolder: () => presets!.folder()
+    presetsFolder: () => presets!.folder(),
+    analyticsHost: () => analytics?.host ?? null
   })
   auth = new AuthService(prefs, authConfig(), { notify: (message) => showMainWindow().webContents.send('app:notice', message), changed: refreshMenu })
   void auth.start()
-  recording.on('stopped', () => settings?.applyDock())
+  recording.on('stopped', (result: { durationMs: number; camera: boolean }) => { settings?.applyDock(); analytics?.recordingStopped(result, recordedSource) })
   recording.on('cancelled', () => settings?.applyDock())
   app.on('will-quit', () => {
     exporter?.dispose()

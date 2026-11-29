@@ -15,7 +15,7 @@ import type { ProjectConfig } from '@core/project'
 import type { AppSettings, SettingsTab } from '@core/settings'
 import type { AccountState } from '@core/auth'
 
-export type SettingsSnapshot = AppSettings & { projectsFolder: string; presetsFolder: string; appVersion: string; appData: string; permissions: Record<string, string | boolean>; supportEmail: string }
+export type SettingsSnapshot = AppSettings & { projectsFolder: string; presetsFolder: string; appVersion: string; appData: string; permissions: Record<string, string | boolean>; supportEmail: string; analyticsHost: string | null }
 
 export interface ProjectsFolder {
   path: string
@@ -135,6 +135,10 @@ const api = {
     chooseFolder: (): Promise<string> => ipcRenderer.invoke('presets:chooseFolder') as Promise<string>
   },
   /** Captions (specs 205–212): on-device transcription through the helper and subtitle files. */
+  /** Spec 256: anonymous usage events; nothing leaves the Mac unless Analytics is on and the build has an endpoint. */
+  analytics: {
+    feature: (feature: string): Promise<void> => ipcRenderer.invoke('analytics:feature', feature) as Promise<void>
+  },
   captions: {
     locales: (): Promise<string[]> => ipcRenderer.invoke('captions:locales') as Promise<string[]>,
     generate: (locale: string | null, options: { method: TranscriptMethod; model: WhisperModel; prompt: string }): Promise<Transcript> => ipcRenderer.invoke('captions:generate', locale, options) as Promise<Transcript>,
