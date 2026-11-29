@@ -3055,3 +3055,32 @@ select.input:focus-visible {
   z-index: 3;
   pointer-events: none;
 }
+
+/* Spec 197: a flagged mask */
+.tl__warn {
+  position: absolute;
+  right: 4px;
+  top: 2px;
+  height: 14px;
+  padding: 0 5px;
+  border-radius: 7px;
+  background: var(--clip);
+  color: #1a1500;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 14px;
+  white-space: nowrap;
+}
+
+.note--warn {
+  color: var(--clip);
+}
+
+.note .link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
