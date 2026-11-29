@@ -173,8 +173,13 @@ export class CaptureClient extends EventEmitter {
     return this.send({ cmd: 'speechLocales' }, 'speechLocales').then((e) => e.locales)
   }
 
-  mux(video: string, audio: string | null, output: string): Promise<Extract<HelperEvent, { event: 'muxed' }>> {
-    return this.send({ cmd: 'mux', video, audio, output }, 'muxed')
+  mux(video: string, audio: string | null, output: string, container: 'mp4' | 'mov' = 'mp4'): Promise<Extract<HelperEvent, { event: 'muxed' }>> {
+    return this.send({ cmd: 'mux', video, audio, output, container }, 'muxed')
+  }
+
+  /** Encodes raw BGRA frames arriving on `pipe` as ProRes 422 HQ; resolves when the pipe closes and the movie is written. */
+  encode(options: { pipe: string; width: number; height: number; fps: number; output: string }): Promise<Extract<HelperEvent, { event: 'encoded' }>> {
+    return this.send({ cmd: 'encode', codec: 'prores422hq', ...options }, 'encoded')
   }
 
   dispose(): void {

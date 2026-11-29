@@ -1,8 +1,15 @@
+import { execFile } from 'node:child_process'
+import { constants as fsConstants } from 'node:fs'
 import { mkdir, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
+import { promisify } from 'node:util'
 import { basename, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, shell } from 'electron'
-import { substitutePlaceholders, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
+import { formatExtension, substitutePlaceholders, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
+import type { HelperEvent } from '@core/captureProtocol'
+
+const execFileAsync = promisify(execFile)
+type Encoding = { fifo: string; writer: FileHandle | null; done: Promise<Extract<HelperEvent, { event: 'encoded' }>>; failed: Error | null }
 import type { CaptureClient } from './capture'
 import type { Preferences } from './preferences'
 
@@ -21,7 +28,7 @@ export interface ExportJob {
  * asked, as the defaults for quick export.
  */
 export class ExportService {
-  private jobs = new Map<string, { job: ExportJob; video: FileHandle; videoPath: string; audioPath: string | null; dir: string }>()
+  private jobs = new Map<string, { job: ExportJob; video: FileHandle; videoPath: string; audioPath: string | null; dir: string; encoding: Encoding | null }>()
 
   constructor(
     private readonly prefs: Preferences,
@@ -33,6 +40,9 @@ export class ExportService {
     ipcMain.handle('export:begin', (_e, args: { target: ExportTarget; projectName: string; settings: ExportSettings; size: { width: number; height: number } }) => this.begin(args))
     ipcMain.handle('export:chunk', (_e, id: string, chunk: ArrayBuffer, position: number) => this.chunk(id, chunk, position))
     ipcMain.handle('export:audio', (_e, id: string, wav: ArrayBuffer) => this.audio(id, wav))
+    ipcMain.handle('export:encodeStart', (_e, id: string, size: { width: number; height: number; fps: number }) => this.encodeStart(id, size))
+    ipcMain.handle('export:frame', (_e, id: string, bgra: ArrayBuffer) => this.frame(id, bgra))
+    ipcMain.handle('export:encodeFinish', (_e, id: string) => this.encodeFinish(id))
     ipcMain.handle('export:finish', (_e, id: string) => this.finish(id))
     ipcMain.handle('export:cancel', (_e, id: string) => this.cancel(id))
     ipcMain.handle('export:reveal', (_e, path: string) => shell.showItemInFolder(path))
@@ -45,7 +55,7 @@ export class ExportService {
   /** Picks the destination (a save dialog for files) and opens the temp video file. */
   private async begin(args: { target: ExportTarget; projectName: string; settings: ExportSettings; size: { width: number; height: number } }): Promise<ExportJob | null> {
     if (this.jobs.size > 0) throw new Error('Only one export can be active at a time')
-    const ext = args.settings.format
+    const ext = formatExtension(args.settings.format)
     const name = substitutePlaceholders(args.projectName, args.size, args.settings.fps)
     let destination: string
     if (args.target === 'file') {
@@ -68,7 +78,7 @@ export class ExportService {
     const videoPath = join(dir, `video.${ext}`)
     const video = await open(videoPath, 'w')
     const job: ExportJob = { id, target: args.target, destination, settings: args.settings }
-    this.jobs.set(id, { job, video, videoPath, audioPath: null, dir })
+    this.jobs.set(id, { job, video, videoPath, audioPath: null, dir, encoding: null })
     return job
   }
 
@@ -85,15 +95,66 @@ export class ExportService {
     await writeFile(j.audioPath, Buffer.from(wav))
   }
 
-  /** Joins audio (MP4 only), moves the file into place and, for the clipboard target, puts it on the pasteboard. */
-  private async finish(id: string): Promise<{ path: string; durationMs: number | null }> {
+  /**
+   * ProRes: WebCodecs has no ProRes encoder, so the renderer streams raw BGRA frames
+   * through a named pipe to the helper, which writes them with AVAssetWriter.
+   */
+  private async encodeStart(id: string, size: { width: number; height: number; fps: number }): Promise<void> {
     const j = this.jobs.get(id)
     if (!j) throw new Error('Export was cancelled')
     await j.video.close()
+    await rm(j.videoPath, { force: true })
+    const fifo = join(j.dir, 'frames.fifo')
+    await execFileAsync('mkfifo', [fifo])
+    const encoding: Encoding = { fifo, writer: null, done: this.client().encode({ pipe: fifo, width: size.width, height: size.height, fps: size.fps, output: j.videoPath }), failed: null }
+    encoding.done.catch((e: Error) => { encoding.failed = e })
+    j.encoding = encoding
+    // The helper opens the pipe for reading once it has set up the writer; wait for that without blocking
+    // forever if it fails first (a non-blocking open of a reader-less FIFO fails with ENXIO).
+    for (let i = 0; ; i += 1) {
+      if (encoding.failed) throw encoding.failed
+      try {
+        const probe = await open(fifo, fsConstants.O_WRONLY | fsConstants.O_NONBLOCK)
+        encoding.writer = await open(fifo, 'w')
+        await probe.close()
+        break
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENXIO' || i > 1500) throw e
+        await new Promise((r) => setTimeout(r, 20))
+      }
+    }
+  }
+
+  private async frame(id: string, bgra: ArrayBuffer): Promise<void> {
+    const j = this.jobs.get(id)
+    if (!j?.encoding?.writer) throw new Error('Export was cancelled')
+    if (j.encoding.failed) throw j.encoding.failed
+    const buf = Buffer.from(bgra)
+    let written = 0
+    while (written < buf.length) {
+      const r = await j.encoding.writer.write(buf, written, buf.length - written)
+      written += r.bytesWritten
+    }
+  }
+
+  private async encodeFinish(id: string): Promise<{ durationMs: number; frames: number }> {
+    const j = this.jobs.get(id)
+    if (!j?.encoding) throw new Error('Export was cancelled')
+    await j.encoding.writer?.close()
+    j.encoding.writer = null
+    const done = await j.encoding.done
+    return { durationMs: done.durationMs, frames: done.frames }
+  }
+
+  /** Joins audio (MP4 and ProRes), moves the file into place and, for the clipboard target, puts it on the pasteboard. */
+  private async finish(id: string): Promise<{ path: string; durationMs: number | null }> {
+    const j = this.jobs.get(id)
+    if (!j) throw new Error('Export was cancelled')
+    if (!j.encoding) await j.video.close()
     await mkdir(join(j.job.destination, '..'), { recursive: true })
     let durationMs: number | null = null
-    if (j.job.settings.format === 'mp4') {
-      const muxed = await this.client().mux(j.videoPath, j.audioPath, j.job.destination)
+    if (j.job.settings.format === 'mp4' || j.job.settings.format === 'prores') {
+      const muxed = await this.client().mux(j.videoPath, j.audioPath, j.job.destination, j.job.settings.format === 'prores' ? 'mov' : 'mp4')
       durationMs = muxed.durationMs
     } else {
       await rename(j.videoPath, j.job.destination)
@@ -115,6 +176,9 @@ export class ExportService {
     if (!j) return
     this.jobs.delete(id)
     await j.video.close().catch(() => undefined)
+    // Closing the pipe ends the helper's encode; its partial movie goes with the folder.
+    await j.encoding?.writer?.close().catch(() => undefined)
+    await j.encoding?.done.catch(() => undefined)
     await rm(j.dir, { recursive: true, force: true })
   }
 

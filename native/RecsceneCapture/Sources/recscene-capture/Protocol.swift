@@ -96,7 +96,9 @@ enum Command {
     /// Copies or converts a video or GIF into `output` as H.264 .mov.
     case importVideo(path: String, output: String)
     /// Writes `output` (.mp4) with the video track of `video` passed through and `audio` (.wav) encoded as AAC.
-    case mux(video: String, audio: String?, output: String)
+    case mux(video: String, audio: String?, output: String, container: String)
+    /// ProRes export: raw BGRA frames arrive on a named pipe and are written with AVAssetWriter.
+    case encode(pipe: String, width: Int, height: Int, fps: Int, codec: String, output: String)
     /// Spec 206: transcribes an audio file on device; `locale` like "en-US" or nil.
     case transcribe(path: String, locale: String?)
     /// The locales the speech model supports.
@@ -123,9 +125,13 @@ enum Command {
             let i = try decoder.decode(I.self, from: data)
             return .importVideo(path: i.path, output: i.output)
         case "mux":
-            struct M: Decodable { let video: String; let audio: String?; let output: String }
+            struct M: Decodable { let video: String; let audio: String?; let output: String; let container: String? }
             let m = try decoder.decode(M.self, from: data)
-            return .mux(video: m.video, audio: m.audio, output: m.output)
+            return .mux(video: m.video, audio: m.audio, output: m.output, container: m.container ?? "mp4")
+        case "encode":
+            struct E: Decodable { let pipe: String; let width: Int; let height: Int; let fps: Int; let codec: String?; let output: String }
+            let e = try decoder.decode(E.self, from: data)
+            return .encode(pipe: e.pipe, width: e.width, height: e.height, fps: e.fps, codec: e.codec ?? "prores422hq", output: e.output)
         case "transcribe":
             struct T: Decodable { let path: String; let locale: String? }
             let t = try decoder.decode(T.self, from: data)
@@ -231,6 +237,7 @@ enum OutEvent: Encodable {
     case probed(durationMs: Double, width: Int, height: Int, hasAudio: Bool)
     case imported(output: String, durationMs: Double, width: Int, height: Int, converted: Bool)
     case muxed(output: String, durationMs: Double)
+    case encoded(output: String, durationMs: Double, frames: Int)
     case transcribed(language: String, words: [TranscriptWord])
     case speechLocales([String])
     case warning(message: String)
@@ -290,6 +297,9 @@ enum OutEvent: Encodable {
         case let .muxed(output, durationMs):
             try c.encode("muxed", forKey: .event)
             try c.encode(output, forKey: .output); try c.encode(durationMs, forKey: .durationMs)
+        case let .encoded(output, durationMs, frames):
+            try c.encode("encoded", forKey: .event)
+            try c.encode(output, forKey: .output); try c.encode(durationMs, forKey: .durationMs); try c.encode(frames, forKey: .frames)
         case let .transcribed(language, words):
             try c.encode("transcribed", forKey: .event)
             try c.encode(language, forKey: .language); try c.encode(words, forKey: .words)

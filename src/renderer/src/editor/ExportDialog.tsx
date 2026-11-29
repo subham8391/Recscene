@@ -27,7 +27,8 @@ const QUALITY_COPY: Record<string, { name: string; sub: string }> = {
 
 const FORMATS: { id: ExportSettings['format']; name: string; sub: string }[] = [
   { id: 'mp4', name: 'MP4', sub: 'H.264 · plays everywhere' },
-  { id: 'gif', name: 'GIF', sub: 'Plays once · large' }
+  { id: 'gif', name: 'GIF', sub: 'Plays once · large' },
+  { id: 'prores', name: 'ProRes', sub: '422 HQ · for editing' }
 ]
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -115,7 +116,8 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
   }
   const estimate = estimateExport(settings, durationMs, ratio, renderFps)
   const isGif = settings.format === 'gif'
-  const outputLine = isGif ? `GIF · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : `MP4 · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}`
+  const isProRes = settings.format === 'prores'
+  const outputLine = isGif ? `GIF · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : isProRes ? `ProRes 422 HQ · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : `MP4 · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}`
   const showing = progress && progress.phase !== 'cancelled' ? progress : null
   const pct = showing ? Math.round((showing.frame / Math.max(1, showing.frames)) * 100) : 0
   const phaseLabel = showing ? (showing.phase === 'preparing' ? 'Preparing' : showing.phase === 'rendering' ? `Exporting · ${pct}%` : showing.phase === 'audio' ? 'Mixing audio' : showing.phase === 'finishing' ? 'Finishing' : showing.phase === 'done' ? 'Export completed' : 'Export failed') : ''
@@ -135,6 +137,7 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
             <dt>Saves to</dt><dd title="Export to file asks where; the quick export widget saves here.">~/Movies/Recscene</dd>
           </dl>
           {isGif && <p className="export__gifnote">GIFs play once and stop, without audio. Output size and export time are much bigger; keep it under a minute.</p>}
+          {isProRes && <p className="export__gifnote">ProRes 422 HQ in a QuickTime movie with uncompressed audio, for editing in Final Cut or Premiere. Files are large.</p>}
           <span className="tl__spacer" />
           <p className="note">Quality does not change export time. 4K takes about 4× as long as HD. Only one export runs at a time.</p>
         </aside>
@@ -176,7 +179,7 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
             <h3>Quality</h3>
             <div className="cards cards--3" role="radiogroup" aria-label="Quality">
               {QUALITY_OPTIONS.map((q) => (
-                <button key={q.id} type="button" role="radio" className="card-opt" aria-checked={settings.quality === q.id} disabled={busy || isGif} title={q.description} onClick={() => update({ quality: q.id })}><b>{QUALITY_COPY[q.id]?.name ?? q.label}</b><small>{QUALITY_COPY[q.id]?.sub ?? q.description}</small></button>
+                <button key={q.id} type="button" role="radio" className="card-opt" aria-checked={settings.quality === q.id} disabled={busy || isGif || isProRes} title={isProRes ? 'ProRes 422 HQ has one quality' : q.description} onClick={() => update({ quality: q.id })}><b>{QUALITY_COPY[q.id]?.name ?? q.label}</b><small>{QUALITY_COPY[q.id]?.sub ?? q.description}</small></button>
               ))}
             </div>
           </section>

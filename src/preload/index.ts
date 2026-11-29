@@ -160,6 +160,9 @@ const api = {
       ipcRenderer.invoke('export:begin', args) as Promise<{ id: string; target: ExportTarget; destination: string; settings: ExportSettings } | null>,
     chunk: (id: string, chunk: ArrayBuffer, position: number): Promise<void> => ipcRenderer.invoke('export:chunk', id, chunk, position) as Promise<void>,
     audio: (id: string, wav: ArrayBuffer): Promise<void> => ipcRenderer.invoke('export:audio', id, wav) as Promise<void>,
+    encodeStart: (id: string, size: { width: number; height: number; fps: number }): Promise<void> => ipcRenderer.invoke('export:encodeStart', id, size) as Promise<void>,
+    frame: (id: string, bgra: ArrayBuffer): Promise<void> => ipcRenderer.invoke('export:frame', id, bgra) as Promise<void>,
+    encodeFinish: (id: string): Promise<{ durationMs: number; frames: number }> => ipcRenderer.invoke('export:encodeFinish', id) as Promise<{ durationMs: number; frames: number }>,
     finish: (id: string): Promise<{ path: string; durationMs: number | null }> => ipcRenderer.invoke('export:finish', id) as Promise<{ path: string; durationMs: number | null }>,
     cancel: (id: string): Promise<void> => ipcRenderer.invoke('export:cancel', id) as Promise<void>,
     reveal: (path: string): Promise<void> => ipcRenderer.invoke('export:reveal', path) as Promise<void>

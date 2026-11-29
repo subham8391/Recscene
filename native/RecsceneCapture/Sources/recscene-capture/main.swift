@@ -42,9 +42,13 @@ func handle(_ command: Command) async {
         case .probe(let path):
             let info = try await Media.probe(path: path)
             output.send(.probed(durationMs: info.durationMs, width: info.width, height: info.height, hasAudio: info.hasAudio))
-        case let .mux(video, audio, outputPath):
-            let ms = try await Media.mux(video: video, audio: audio, output: outputPath)
+        case let .mux(video, audio, outputPath, container):
+            let ms = try await Media.mux(video: video, audio: audio, output: outputPath, container: container)
             output.send(.muxed(output: outputPath, durationMs: ms))
+        case let .encode(pipe, width, height, fps, codec, outputPath):
+            guard codec == "prores422hq" else { throw ProtocolError.badCommand("unknown codec \(codec)") }
+            let r = try await Media.encodeProRes(pipe: pipe, width: width, height: height, fps: fps, output: outputPath)
+            output.send(.encoded(output: outputPath, durationMs: r.durationMs, frames: r.frames))
         case let .transcribe(path, locale):
             let r = try await Transcribe.run(path: path, locale: locale)
             output.send(.transcribed(language: r.language, words: r.words))
