@@ -116,6 +116,11 @@ export class ProjectService {
     ipcMain.handle('project:mediaUrl', (_e, file: string) => (this.current ? mediaUrl(this.current.projectDir, file) : null))
   }
 
+  /** The open project, for services that work on its files. */
+  get opened(): OpenedProject | null {
+    return this.current
+  }
+
   get currentDir(): string | null {
     return this.current?.projectDir ?? null
   }

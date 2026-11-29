@@ -51,6 +51,8 @@ export interface CameraConfig {
   lutIntensity: number
   /** Spec 287: sharpen 0–1, 0 is off. */
   sharpen01: number
+  /** Camera board: keep the face centred, from the helper's on-device face pass. */
+  enableFaceTracking: boolean
 }
 
 export const defaultCameraConfig: CameraConfig = {
@@ -66,7 +68,8 @@ export const defaultCameraConfig: CameraConfig = {
   cameraDelayMs: 0,
   lut: 'original',
   lutIntensity: 1,
-  sharpen01: 0
+  sharpen01: 0,
+  enableFaceTracking: false
 }
 
 export const CAMERA_SIZE_MIN = 0.2

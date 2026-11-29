@@ -84,6 +84,8 @@ export type HelperCommand =
   /** Reads raw BGRA frames from a named pipe and writes them as a QuickTime movie (ProRes export). */
   | { cmd: 'encode'; pipe: string; width: number; height: number; fps: number; codec: 'prores422hq'; output: string }
   | { cmd: 'transcribe'; path: string; locale: string | null }
+  /** Face tracking: find the largest face in a video at 5 fps. */
+  | { cmd: 'faces'; path: string }
   | { cmd: 'speechLocales' }
 
 export interface Permissions {
@@ -118,11 +120,12 @@ export type HelperEvent =
   | { event: 'muxed'; output: string; durationMs: number }
   | { event: 'encoded'; output: string; durationMs: number; frames: number }
   | { event: 'transcribed'; language: string; words: { text: string; startMs: number; endMs: number }[] }
+  | { event: 'faces'; samples: { timeMs: number; x: number; y: number; width: number; height: number }[] }
   | { event: 'speechLocales'; locales: string[] }
   | { event: 'warning'; message: string }
   | { event: 'error'; code: string; message: string }
 
-const EVENT_NAMES = new Set(['pong', 'permissions', 'targets', 'cameras', 'started', 'stopped', 'paused', 'resumed', 'marked', 'cancelled', 'probed', 'imported', 'muxed', 'encoded', 'transcribed', 'speechLocales', 'warning', 'error'])
+const EVENT_NAMES = new Set(['pong', 'permissions', 'targets', 'cameras', 'started', 'stopped', 'paused', 'resumed', 'marked', 'cancelled', 'probed', 'imported', 'muxed', 'encoded', 'transcribed', 'faces', 'speechLocales', 'warning', 'error'])
 
 /** Parses one stdout line. Returns null for blank lines and anything that is not a helper event. */
 export function parseHelperLine(line: string): HelperEvent | null {

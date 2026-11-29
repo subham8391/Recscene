@@ -106,6 +106,8 @@ enum Command {
     case transcribe(path: String, locale: String?)
     /// The locales the speech model supports.
     case speechLocales
+    /// Face tracking: the largest face per sample at 5 fps.
+    case faces(path: String)
 
     static func parse(_ line: String) throws -> Command {
         guard let data = line.data(using: .utf8) else { throw ProtocolError.badCommand("not utf-8") }
@@ -140,6 +142,9 @@ enum Command {
             let t = try decoder.decode(T.self, from: data)
             return .transcribe(path: t.path, locale: t.locale)
         case "speechLocales": return .speechLocales
+        case "faces":
+            struct F: Decodable { let path: String }
+            return .faces(path: try decoder.decode(F.self, from: data).path)
         case "mark":
             struct M: Decodable { let kind: String? }
             return .mark(kind: try decoder.decode(M.self, from: data).kind ?? "marker")
@@ -250,6 +255,7 @@ enum OutEvent: Encodable {
     case encoded(output: String, durationMs: Double, frames: Int)
     case transcribed(language: String, words: [TranscriptWord])
     case speechLocales([String])
+    case faces([Faces.Sample])
     case warning(message: String)
     case error(code: String, message: String)
 
@@ -258,7 +264,7 @@ enum OutEvent: Encodable {
         case durationMs, files, micOffsetMs, frames, message, code, timeMs, kind, hasAudio, output, converted
         case camera, cameras, cameraWidth, cameraHeight
         case language, words, locales
-        case apps, systemAudio
+        case apps, systemAudio, samples
     }
 
     func encode(to encoder: Encoder) throws {
@@ -317,6 +323,8 @@ enum OutEvent: Encodable {
             try c.encode(language, forKey: .language); try c.encode(words, forKey: .words)
         case .speechLocales(let locales):
             try c.encode("speechLocales", forKey: .event); try c.encode(locales, forKey: .locales)
+        case .faces(let samples):
+            try c.encode("faces", forKey: .event); try c.encode(samples, forKey: .samples)
         case .warning(let message):
             try c.encode("warning", forKey: .event); try c.encode(message, forKey: .message)
         case let .error(code, message):
