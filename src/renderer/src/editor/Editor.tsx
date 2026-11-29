@@ -79,6 +79,7 @@ import { CursorPanel } from './CursorPanel'
 import { ExportDialog } from './ExportDialog'
 import { Snow } from './Snow'
 import { detectMaskShifts } from './maskShift'
+import type { FaceSample } from '@core/editor/faceTrack'
 import { isSnowSeason } from '@core/snow'
 import { CropTool } from './CropTool'
 import { Stage, type StageHandle } from './Stage'
@@ -142,6 +143,15 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [snowOn, setSnowOn] = useState(false)
   /** Spec 266: Settings › Advanced › Debug video frame info. */
   const [videoDebug, setVideoDebug] = useState(false)
+  /** Face tracking: the helper's face samples for camera.mov, loaded when the toggle is on. */
+  const [faces, setFaces] = useState<FaceSample[]>([])
+  const wantFaces = project.config.enableFaceTracking && !!project.recording.camera
+  useEffect(() => {
+    if (!wantFaces) return
+    let cancelled = false
+    window.recscene.project.faces().then((f) => { if (!cancelled) setFaces(f) }).catch((e: unknown) => console.warn('face tracking', e))
+    return () => { cancelled = true }
+  }, [wantFaces, opened.projectDir])
   /** Spec 197: the detection preference and each mask's flagged source times. */
   const [detectShift, setDetectShift] = useState(false)
   const [detectedShifts, setMaskShifts] = useState<Record<string, number[]>>({})
@@ -842,7 +852,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           </p>
         )}
         <Stage
-          ref={stage}
+          faces={wantFaces ? faces : []}
+              ref={stage}
           project={shownProject}
           cursor={opened.cursor}
           cursorTypes={opened.cursorTypes}
@@ -1255,7 +1266,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
       {snowSeason && snowOn && <Snow paused={exporting} />}
       {exporting && (
         <ExportDialog
-          input={{ project, clips, sourceDurationMs, screenUrl: opened.media.screen, micUrl: opened.media.mic, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
+          input={{ project, clips, sourceDurationMs, faces: wantFaces ? faces : [], screenUrl: opened.media.screen, micUrl: opened.media.mic, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
           durationMs={durationMs}
           aspect={aspect}
           counts={{ zooms: zooms.length, masks: masks.length, layouts: layouts.length }}

@@ -177,6 +177,11 @@ export class CaptureClient extends EventEmitter {
     return this.send({ cmd: 'mux', video, audio, output, container }, 'muxed')
   }
 
+  /** Face tracking: the largest face per sample at 5 fps, normalised with a top-left origin. */
+  faces(path: string): Promise<Extract<HelperEvent, { event: 'faces' }>> {
+    return this.send({ cmd: 'faces', path }, 'faces')
+  }
+
   /** Encodes raw BGRA frames arriving on `pipe` as ProRes 422 HQ; resolves when the pipe closes and the movie is written. */
   encode(options: { pipe: string; width: number; height: number; fps: number; output: string }): Promise<Extract<HelperEvent, { event: 'encoded' }>> {
     return this.send({ cmd: 'encode', codec: 'prores422hq', ...options }, 'encoded')

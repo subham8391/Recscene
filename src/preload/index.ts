@@ -9,6 +9,7 @@ import type { ExportSettings, ExportTarget } from '@core/editor/exportSettings'
 import type { ProjectSummary, UnfinishedRecording } from '@core/projectsHome'
 import type { MusicTrack } from '@core/editor/audio'
 import type { Transcript } from '@core/editor/captions'
+import type { FaceSample } from '@core/editor/faceTrack'
 import type { Preset } from '@core/editor/presets'
 import type { ProjectConfig } from '@core/project'
 import type { AppSettings, SettingsTab } from '@core/settings'
@@ -83,6 +84,8 @@ const api = {
     recent: (): Promise<{ projectDir: string; name: string }[]> => ipcRenderer.invoke('project:recent') as Promise<{ projectDir: string; name: string }[]>,
     showInFinder: (): Promise<void> => ipcRenderer.invoke('project:showInFinder') as Promise<void>,
     copyFrame: (png: ArrayBuffer): Promise<void> => ipcRenderer.invoke('project:copyFrame', png) as Promise<void>,
+    /** Face tracking: the face positions in camera.mov, computed on first use and cached in the bundle. */
+    faces: (): Promise<FaceSample[]> => ipcRenderer.invoke('project:faces') as Promise<FaceSample[]>,
     exportFrame: (png: ArrayBuffer, timeMs: number): Promise<string | null> => ipcRenderer.invoke('project:exportFrame', png, timeMs) as Promise<string | null>,
     onOpened: (listener: (opened: OpenedProject) => void): (() => void) => on('project:opened', listener),
     close: (): Promise<void> => ipcRenderer.invoke('project:close') as Promise<void>,

@@ -144,6 +144,7 @@ export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, 
           </>
         )}
         <label className="toggle"><span><b>Mirror horizontally</b></span><input type="checkbox" checked={config.mirrorCamera} onChange={(e) => onConfig({ mirrorCamera: e.target.checked })} /></label>
+        <label className="toggle"><span><b>Face tracking</b><small>Centres the picture on your face. Done locally.</small></span><input type="checkbox" checked={config.enableFaceTracking} onChange={(e) => onConfig({ enableFaceTracking: e.target.checked })} /></label>
         <label className="toggle"><span><b>Face tracking</b><small>Centres the picture on your face. Done locally. Not built yet.</small></span><input type="checkbox" disabled /></label>
         <label className="toggle"><span><b>Hide during silence</b><small>{hasMic ? (config.hideDuringSilenceMs !== null ? `Minimum silence ${(config.hideDuringSilenceMs / 1000).toFixed(1)} s` : 'Drops the camera while nobody speaks.') : NO_MIC_FOR_SILENCE}</small></span><input type="checkbox" disabled={!hasMic} checked={config.hideDuringSilenceMs !== null} onChange={(e) => onConfig({ hideDuringSilenceMs: e.target.checked ? HIDE_SILENCE_DEFAULT_MS : null })} /></label>
         {config.hideDuringSilenceMs !== null && (

@@ -54,6 +54,8 @@ func handle(_ command: Command) async {
             output.send(.transcribed(language: r.language, words: r.words))
         case .speechLocales:
             output.send(.speechLocales(await Transcribe.supportedLocales()))
+        case .faces(let path):
+            output.send(.faces(try await Faces.run(path: path)))
         case let .importVideo(path, outputPath):
             let (info, converted) = try await Media.importVideo(path: path, output: outputPath)
             output.send(.imported(output: outputPath, durationMs: info.durationMs, width: info.width, height: info.height, converted: converted))

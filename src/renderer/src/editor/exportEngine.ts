@@ -19,6 +19,7 @@ import { screenBlurPx } from '@core/editor/camera'
 import { outputSize, videoBitrate, vp9Bitrate, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
 import { isLoupe, loupeGeometry, zoomAt, type ZoomRange } from '@core/editor/zooms'
 import { drawLoupe } from './loupeDraw'
+import { faceAt, followFace, trackedCrop, type FaceSample } from '@core/editor/faceTrack'
 import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
 import { applySilence, type TimeRange } from '@core/editor/speech'
 import { hiddenOutputRanges, recordingHiddenAt, voiceOverSegments } from '@core/editor/voiceovers'
@@ -40,6 +41,8 @@ export interface ExportInput {
   micUrl?: string
   /** Spec 8: the webcam track, composited per the camera layouts (148–164). */
   cameraUrl?: string
+  /** Face tracking: face samples for the webcam; empty when off. */
+  faces?: FaceSample[]
   /** Specs 218–219: background music, looping from the start. */
   musicUrl?: string | null
   backgroundImageUrl: string | null
@@ -266,6 +269,7 @@ export async function runExport(
     if (!ok) camVideo = null
   }
   let camMotion: CameraMotion | null = null
+  let followed: { x: number; y: number } | null = null
   const camFilter = cameraFilter(cfg)
   if (cfg.sharpen01 > 0.001) ensureSharpenFilter(cfg.sharpen01)
   const shortcuts = shortcutEvents(project.recording.keys, cfg)
@@ -515,7 +519,10 @@ export async function runExport(
       camMotion = camMotion ? cameraMotionStep(camMotion, placed.camera, dt) : cameraMotionAtRest(placed.camera, size)
       const b = motionBox(camMotion)
       if (b.width > 1 && b.height > 1 && camMotion.alpha.value > 0.01 && camVideo.videoWidth > 0) {
-        const cr = placed.crop
+        // Face tracking: a closer crop that follows the face.
+        const face = cfg.enableFaceTracking && input.faces?.length ? faceAt(input.faces, cameraTimeMs(sourceMs, cfg)) : null
+        followed = face ? followFace(followed, face, dt) : null
+        const cr = followed ? trackedCrop(placed.crop, followed) : placed.crop
         const sxc = cr.x * camVideo.videoWidth
         const syc = cr.y * camVideo.videoHeight
         const swc = cr.width * camVideo.videoWidth
