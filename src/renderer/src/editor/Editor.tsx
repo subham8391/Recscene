@@ -78,6 +78,7 @@ import { CommandMenu } from './CommandMenu'
 import { CursorPanel } from './CursorPanel'
 import { ExportDialog } from './ExportDialog'
 import { Snow } from './Snow'
+import { detectMaskShifts } from './maskShift'
 import { isSnowSeason } from '@core/snow'
 import { CropTool } from './CropTool'
 import { Stage, type StageHandle } from './Stage'
@@ -141,10 +142,14 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [snowOn, setSnowOn] = useState(false)
   /** Spec 266: Settings › Advanced › Debug video frame info. */
   const [videoDebug, setVideoDebug] = useState(false)
+  /** Spec 197: the detection preference and each mask's flagged source times. */
+  const [detectShift, setDetectShift] = useState(false)
+  const [detectedShifts, setMaskShifts] = useState<Record<string, number[]>>({})
+  const maskShifts = detectShift ? detectedShifts : {}
   const snowSeason = useMemo(() => isSnowSeason(new Date()) || localStorage.getItem('recsceneSnow') === '1', [])
   useEffect(() => {
-    void window.recscene.prefs.get().then((raw) => { setSnowOn(raw['enableSnow'] !== false); setVideoDebug(raw['enableVideoDebugInfo'] === true) })
-    return window.recscene.prefs.onChanged((s) => { setSnowOn(s.enableSnow); setVideoDebug(s.enableVideoDebugInfo) })
+    void window.recscene.prefs.get().then((raw) => { setSnowOn(raw['enableSnow'] !== false); setVideoDebug(raw['enableVideoDebugInfo'] === true); setDetectShift(raw['detectMaskedContentShift'] === true) })
+    return window.recscene.prefs.onChanged((s) => { setSnowOn(s.enableSnow); setVideoDebug(s.enableVideoDebugInfo); setDetectShift(s.detectMaskedContentShift) })
   }, [])
   const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(null)
   const [draftLayouts, setDraftLayouts] = useState<CameraLayout[] | null>(null)
@@ -172,6 +177,24 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const selectedLayoutIndex = selectedLayout ? layouts.indexOf(selectedLayout) : -1
   const hasCamera = !!opened.media.camera && !!project.recording.camera
   const masks = draftMasks ?? project.masks
+  // Spec 197: after edits settle, sample every mask's range; a new edit cancels a run in progress.
+  const maskKey = project.masks.map((m) => `${m.id}:${m.sourceStartMs}:${m.sourceEndMs}:${m.region.x}:${m.region.y}:${m.region.width}:${m.region.height}`).join('|')
+  useEffect(() => {
+    if (!detectShift) return
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const next: Record<string, number[]> = {}
+        for (const m of project.masks) {
+          if (controller.signal.aborted) return
+          try { next[m.id] = await detectMaskShifts(opened.media.screen, m, project.recording.screen, controller.signal) } catch { next[m.id] = [] }
+        }
+        if (!controller.signal.aborted) setMaskShifts(next)
+      })()
+    }, 800)
+    return () => { controller.abort(); window.clearTimeout(timer) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detectShift, maskKey, opened.media.screen])
   const selectedMask = masks.find((m) => m.id === selectedMaskId) ?? null
   const selectedMaskIndex = selectedMask ? masks.indexOf(selectedMask) : -1
   const voiceOvers = draftVoiceOvers ?? project.voiceOvers
@@ -922,6 +945,10 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
                 recording={project.recording.screen}
                 offRange={maskAt(masks, sourceMs)?.id !== selectedMask.id}
                 hasClipboard={maskClipboard !== null}
+                detectShift={detectShift}
+                onDetectShift={(on) => { setDetectShift(on); void window.recscene.prefs.set({ detectMaskedContentShift: on }) }}
+                shifts={maskShifts[selectedMask.id] ?? []}
+                onJump={(ms) => { const o = sourceToOutput(clips, ms); if (o !== null) setPb((p) => seek(p, o, durationMs)) }}
                 onMask={(patch) => setMasks(updateMask(masks, selectedMask.id, patch))}
                 onAction={run}
               />
@@ -1126,6 +1153,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           project={shownProject}
           clips={clips}
           typing={typing}
+          maskShifts={maskShifts}
           splitMode={splitMode}
           onSplitMode={setSplitMode}
           onSplitAt={(outputMs, target) => {

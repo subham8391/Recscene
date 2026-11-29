@@ -7,6 +7,7 @@ import { waveformBars } from '@core/editor/waveform'
 import { isAutoType, isLoupe, moveZoom, type ZoomRange } from '@core/editor/zooms'
 import { LAYOUT_NAMES, moveLayout, type CameraLayout } from '@core/editor/cameraLayout'
 import { maskLabel, moveMask, type Mask } from '@core/editor/masks'
+import { SHIFT_WARNING } from '@core/editor/maskShift'
 import { moveVoiceOver, VOICEOVER_EMPTY_TRACK, voiceOverLabel, type VoiceOver } from '@core/editor/voiceovers'
 import { countOf, isShown, shortcutEvents } from '@core/editor/shortcuts'
 import { buildCues, CUE_DEFAULTS, cueText, ONE_LINE } from '@core/editor/captions'
@@ -88,6 +89,8 @@ interface Props {
   onToggleAudioScrubber: () => void
   /** Toolbar add buttons run editor actions at the playhead (Main board). */
   onAction: (id: string) => void
+  /** Spec 197: mask ids flagged by shift detection. */
+  maskShifts?: Record<string, number[]>
   /** Spec 83 beam mode: the scissors tool is on, and a click cuts the item under the beam. */
   splitMode: boolean
   onSplitMode: (on: boolean) => void
@@ -105,7 +108,7 @@ const TRACKS: { id: TrackId; name: string; color: string; key: string; forced?: 
 
 /** The timeline (specs 50–51, 58–62, 80–87): toolbar, ruler, clips with trim handles, tracks, waveform, playhead. */
 export function Timeline(props: Props): React.JSX.Element {
-  const { project, clips, typing, splitMode, onSplitMode, onSplitAt, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction } = props
+  const { project, clips, typing, maskShifts, splitMode, onSplitMode, onSplitAt, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction } = props
   const zoomDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: ZoomRange[]; moved: boolean } | null>(null)
   const layoutDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: CameraLayout[]; moved: boolean } | null>(null)
   const maskDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: Mask[]; moved: boolean } | null>(null)
@@ -451,6 +454,7 @@ export function Timeline(props: Props): React.JSX.Element {
                 return (
                   <div key={m.id} className={`tl__zi tl__zi--mask${m.isDisabled ? ' tl__zi--off' : ''}${m.id === selectedMaskId ? ' tl__zi--on' : ''}`} style={{ left: x(a), width: Math.max(2, x(b) - x(a)) }} onMouseDown={onMaskDown(m.id, 'move')} onClick={(e) => { e.stopPropagation(); if (!maskDrag.current) onSelectMask(m.id) }} title={`${maskLabel(m)} · ${formatClock(m.sourceEndMs - m.sourceStartMs)}`}>
                     <span className="tl__zi__label">{maskLabel(m)}</span>
+                    {(maskShifts?.[m.id]?.length ?? 0) > 0 && <span className="tl__warn" title={`${SHIFT_WARNING} · the content under the mask moved`}>{SHIFT_WARNING}</span>}
                     <span className="tl__handle tl__handle--start" onMouseDown={onMaskDown(m.id, 'start')} />
                     <span className="tl__handle tl__handle--end" onMouseDown={onMaskDown(m.id, 'end')} />
                   </div>

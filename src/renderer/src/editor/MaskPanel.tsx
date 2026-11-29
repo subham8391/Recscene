@@ -1,5 +1,6 @@
 import { BLUR_MAX, BLUR_MIN, DISABLED_HELP, MASK_TYPES, OFF_RANGE_NOTE, OPACITY_MAX, OPACITY_MIN, regionFromPx, regionToPx, type Mask, type MaskRegion } from '@core/editor/masks'
-import { formatTimecode } from '@core/time'
+import { SHIFT_WARNING } from '@core/editor/maskShift'
+import { formatTimecode, formatTransport } from '@core/time'
 
 interface Props {
   masks: Mask[]
@@ -9,12 +10,17 @@ interface Props {
   /** True when the playhead is outside the mask (spec 192's warning, 196's buttons). */
   offRange: boolean
   hasClipboard: boolean
+  /** Spec 197: the app-wide detection preference and the times this mask was flagged at. */
+  detectShift: boolean
+  onDetectShift: (on: boolean) => void
+  shifts: number[]
+  onJump: (sourceMs: number) => void
   onMask: (patch: Partial<Mask>) => void
   onAction: (id: string) => void
 }
 
 /** The Mask editor from the Masks board (specs 189–196, 198). */
-export function MaskPanel({ masks, mask, index, recording, offRange, hasClipboard, onMask, onAction }: Props): React.JSX.Element {
+export function MaskPanel({ masks, mask, index, recording, offRange, hasClipboard, detectShift, onDetectShift, shifts, onJump, onMask, onAction }: Props): React.JSX.Element {
   const px = regionToPx(mask.region, recording)
   const setPx = (key: keyof MaskRegion, value: number): void => {
     if (!Number.isFinite(value)) return
@@ -65,7 +71,10 @@ export function MaskPanel({ masks, mask, index, recording, offRange, hasClipboar
       <section className="card">
         <label className="toggle"><span><b>Feather edge</b><small>Soft {6} px edge so the blur does not look cut out.</small></span><input type="checkbox" checked={mask.featherEdge} onChange={(e) => onMask({ featherEdge: e.target.checked })} /></label>
         <label className="toggle"><span><b>Enabled</b><small>{DISABLED_HELP}</small></span><input type="checkbox" checked={!mask.isDisabled} onChange={(e) => onMask({ isDisabled: !e.target.checked })} /></label>
-        <label className="toggle"><span><b>Detect masked content shift</b><small>Experimental: moves the mask if the page scrolls. Not built yet.</small></span><input type="checkbox" disabled /></label>
+        <label className="toggle"><span><b>Detect masked content shift</b><small>Experimental: flags the mask when the page under it scrolls. Applies to every mask.</small></span><input type="checkbox" checked={detectShift} onChange={(e) => onDetectShift(e.target.checked)} /></label>
+        {detectShift && shifts.length > 0 && (
+          <p className="note note--warn">{SHIFT_WARNING}: the content under this mask moved at {shifts.slice(0, 3).map((t) => formatTransport(t).slice(0, -1)).join(', ')}{shifts.length > 3 ? ` and ${shifts.length - 3} more` : ''}. <button type="button" className="link" onClick={() => onJump(shifts[0]!)}>Jump to</button></p>
+        )}
       </section>
       <section className="grid2">
         <button type="button" className="btn btn--ghost" onClick={() => onAction('copyMask')}>Copy mask</button>

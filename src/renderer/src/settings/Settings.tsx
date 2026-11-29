@@ -163,7 +163,7 @@ export function Settings(): React.JSX.Element {
               </select>
             </Row>
             <Row label="Default export settings" sub="Your latest export settings are used as default."><button type="button" className="sel" onClick={() => { void window.recscene.prefs.set({ exportDefaults: null, exportLast: null }).then(() => setNote('Export settings reset')) }}>Reset</button></Row>
-            <Row label="Masked content shift detection" sub="Experimental in the competitor; stored, not built."><Toggle value={s.detectMaskedContentShift} onChange={(v) => set({ detectMaskedContentShift: v })} /></Row>
+            <Row label="Masked content shift detection" sub="Experimental: samples the recording under each mask and flags it on the track when the page scrolled."><Toggle value={s.detectMaskedContentShift} onChange={(v) => set({ detectMaskedContentShift: v })} /></Row>
           </>
         )}
 
