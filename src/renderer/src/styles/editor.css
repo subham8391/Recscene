@@ -773,26 +773,6 @@
   flex: none;
 }
 
-.typing {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 11px;
-}
-
-.typing li {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.typing li span {
-  flex: 1 1 auto;
-}
-
 .btn--sm {
   height: 26px;
   padding: 0 8px;
@@ -2962,4 +2942,46 @@ select.input:focus-visible {
 
 .mode--icon b {
   font-weight: 500;
+}
+
+/* Spec 92: the typing suggestion as the Clips board draws it */
+.card--typing .row b {
+  font-weight: 600;
+}
+
+.typing__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.typing__actions .btn--accent {
+  flex: 1 1 auto;
+}
+
+.disclosure--flat {
+  padding: 0;
+  background: transparent;
+}
+
+.disclosure--flat summary {
+  height: 24px;
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.tl__typing {
+  position: absolute;
+  top: 1px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-left: -8px;
+  border-radius: 4px;
+  background: var(--panel);
+  color: var(--clip);
+  box-shadow: 0 0 0 1px var(--clip);
+  pointer-events: none;
 }

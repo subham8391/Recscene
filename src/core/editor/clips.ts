@@ -273,5 +273,16 @@ export function applyTypingSuggestion(clips: readonly Clip[], group: TypingGroup
 }
 
 export const TYPING_SPEED_DEFAULT = 3
+
+/** Spec 92 / Clips board: the suggestion card's title and question for one typing group. */
+export function typingCardText(group: TypingGroup, speed: number, format: (ms: number) => string): { title: string; question: string; button: string } {
+  const seconds = Math.round((group.endMs - group.startMs) / 100) / 10
+  const speedLabel = `${Number.isInteger(speed) ? speed : speed.toFixed(1)}×`
+  return {
+    title: `Typing detected · ${format(group.startMs)} – ${format(group.endMs)}`,
+    question: `${seconds} s of continuous typing. Speed this part up to ${speedLabel} and keep the rest at 1×?`,
+    button: `Speed up ${speedLabel}`
+  }
+}
 export const TYPING_SPEED_MIN = 1.5
 export const TYPING_SPEED_MAX = 8

@@ -950,6 +950,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
                 sourceDurationMs={sourceDurationMs}
                 hasMic={!!opened.media.mic}
                 typing={typing}
+                typingSpeed={prefs.typingPreferredSpeed}
+                onTypingSpeed={(speed) => setPrefs({ typingPreferredSpeed: speed })}
                 clipboard={clipboard}
                 onClips={setClips}
                 onAction={run}
@@ -1106,6 +1108,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           onAction={run}
           project={shownProject}
           clips={clips}
+          typing={typing}
           sourceDurationMs={sourceDurationMs}
           markers={opened.markers}
           durationMs={durationMs}
