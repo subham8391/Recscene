@@ -168,6 +168,11 @@ export function hiddenOutputRanges(list: readonly VoiceOver[], clips: readonly C
     .map((s) => ({ startMs: s.atMs, endMs: s.atMs + s.lengthMs / s.rate }))
 }
 
+/** Enhance board: every stretch of output time a voice-over plays, for ducking the original audio. */
+export function playingOutputRanges(list: readonly VoiceOver[], clips: readonly Clip[]): { startMs: number; endMs: number }[] {
+  return voiceOverSegments(list, clips).map((s) => ({ startMs: s.atMs, endMs: s.atMs + s.lengthMs / s.rate }))
+}
+
 /** Source time of the frame a voice-over's output position maps to, for the track. */
 export const voiceOverLabel = (v: VoiceOver, index: number): string => `Voiceover ${index + 1}`
 

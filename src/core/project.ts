@@ -36,6 +36,7 @@ import type { Mask } from './editor/masks'
 import { defaultShortcutConfig, type ShortcutConfig } from './editor/shortcuts'
 import { defaultAudioConfig, type AudioConfig } from './editor/audio'
 import { defaultCaptionConfig, type CaptionConfig, type Transcript } from './editor/captions'
+import { defaultEnhanceConfig, type EnhanceConfig } from './editor/enhance'
 export type { Clip } from './editor/clips'
 export type { CameraLayout } from './editor/cameraLayout'
 export type { Mask } from './editor/masks'
@@ -58,7 +59,7 @@ export interface ProjectMeta {
   recordingFlags: Ms[]
 }
 
-export interface ProjectConfig extends CursorConfig, BackgroundConfig, CameraConfig, ShortcutConfig, AudioConfig, CaptionConfig {
+export interface ProjectConfig extends CursorConfig, BackgroundConfig, CameraConfig, ShortcutConfig, AudioConfig, CaptionConfig, EnhanceConfig {
   /** Spec 48: "x:y" or null for Auto. */
   defaultOutputAspectRatio: string | null
   /** Spec 81: the usable part of the source, [start, end] in ms. */
@@ -80,6 +81,7 @@ export const defaultProjectConfig: ProjectConfig = {
   ...defaultShortcutConfig,
   ...defaultAudioConfig,
   ...defaultCaptionConfig,
+  ...defaultEnhanceConfig,
   defaultOutputAspectRatio: null,
   recordingRange: null,
   recordingCrop: null,

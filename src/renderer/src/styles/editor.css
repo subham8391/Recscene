@@ -3090,3 +3090,10 @@ select.input:focus-visible {
   margin-left: 8px;
   vertical-align: 2px;
 }
+
+/* Enhance panel */
+
+.toggle b .chip {
+  margin-left: 6px;
+  vertical-align: 2px;
+}

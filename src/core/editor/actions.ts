@@ -115,6 +115,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'sidebar:audio', label: 'Audio', group: 'Sidebar', shortcut: 'Cmd+5' },
   { id: 'sidebar:shortcuts', label: 'Keyboard Shortcuts', group: 'Sidebar', shortcut: 'Cmd+6' },
   { id: 'sidebar:animations', label: 'Animation', group: 'Sidebar', shortcut: 'Cmd+7' },
+  { id: 'sidebar:enhance', label: 'Enhance', group: 'Sidebar', shortcut: 'Cmd+8' },
   { id: 'sidebar:zooms', label: 'Zooms', group: 'Sidebar' },
   { id: 'sidebar:clips', label: 'Clips', group: 'Sidebar' },
   { id: 'sidebar:masks', label: 'Masks', group: 'Sidebar' },

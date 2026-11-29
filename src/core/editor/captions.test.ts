@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCues, captionMetrics, cueAt, cutRange, cutRanges, detectFillers, fillerRanges, longPauses, ONE_LINE, setWordsHidden, spokenIndex, subtitleFile, tightenPause, timedCues, transcriptSummary, wordIsCut, wordsRange, type TranscriptWord } from './captions'
+import { buildCues, captionMetrics, cueAt, cutRange, cutRanges, detectFillers, fillerRanges, longPauses, ONE_LINE, setWordsHidden, spokenIndex, subtitleFile, tightenPause, timedCues, transcriptSummary, wordIsCut, wordsRange, type TranscriptWord, fillerRangesAt } from './captions'
 import { defaultClip } from './clips'
 
 const W = (text: string, startMs: number, endMs: number, extra: Partial<TranscriptWord> = {}): TranscriptWord => ({ text, startMs, endMs, ...extra })
@@ -72,5 +72,21 @@ describe('edit by transcript (specs 289–290)', () => {
     const hidden = setWordsHidden(words, 9, 9, true)
     expect(hidden[9]?.hidden).toBe(true)
     expect(setWordsHidden(hidden, 9, 9, false)[9]?.hidden).toBe(false)
+  })
+})
+
+describe('filler levels (Enhance board)', () => {
+  const clips = [{ id: 'c', sourceStartMs: 0, sourceEndMs: 10_000, speed: 1, volume: 1, systemAudioVolume: 1, hideCursor: false, disableSmoothMouseMovement: false }]
+  const words = [
+    { text: 'um', startMs: 100, endMs: 300, filler: 1 as const },
+    { text: 'like', startMs: 400, endMs: 600, filler: 2 as const },
+    { text: 'the', startMs: 700, endMs: 800 },
+    { text: 'the', startMs: 850, endMs: 950 },
+    { text: 'end', startMs: 1000, endMs: 1200 }
+  ]
+  it('takes more at each level', () => {
+    expect(fillerRangesAt(words, clips, 'light').map((r) => r.startMs)).toEqual([70])
+    expect(fillerRangesAt(words, clips, 'standard').map((r) => r.startMs)).toEqual([70, 370])
+    expect(fillerRangesAt(words, clips, 'aggressive').map((r) => r.startMs)).toEqual([70, 370, 820])
   })
 })
