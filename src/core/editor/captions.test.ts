@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCues, captionMetrics, cueAt, cutRange, cutRanges, detectFillers, fillerRanges, longPauses, ONE_LINE, setWordsHidden, spokenIndex, subtitleFile, tightenPause, timedCues, transcriptSummary, wordIsCut, wordsRange, type TranscriptWord, fillerRangesAt } from './captions'
+import { buildCues, captionMetrics, cueAt, cutRange, cutRanges, detectFillers, fillerRanges, longPauses, ONE_LINE, setWordsHidden, spokenIndex, subtitleFile, tightenPause, timedCues, transcriptSummary, wordIsCut, wordsRange, type TranscriptWord, fillerRangesAt, downloadLabel, WHISPER_LANGUAGES, whisperLanguage, whisperModelFile, whisperModelInfo, whisperModelUrl, whisperWords } from './captions'
 import { defaultClip } from './clips'
 
 const W = (text: string, startMs: number, endMs: number, extra: Partial<TranscriptWord> = {}): TranscriptWord => ({ text, startMs, endMs, ...extra })
@@ -88,5 +88,32 @@ describe('filler levels (Enhance board)', () => {
     expect(fillerRangesAt(words, clips, 'light').map((r) => r.startMs)).toEqual([70])
     expect(fillerRangesAt(words, clips, 'standard').map((r) => r.startMs)).toEqual([70, 370])
     expect(fillerRangesAt(words, clips, 'aggressive').map((r) => r.startMs)).toEqual([70, 370, 820])
+  })
+})
+
+describe('local Whisper (specs 205, 207)', () => {
+  it('turns one-word segments into words, joining punctuation and dropping noise', () => {
+    const words = whisperWords([
+      { text: ' [BLANK_AUDIO]', startMs: 0, endMs: 400 },
+      { text: ' Hello', startMs: 400, endMs: 900 },
+      { text: ',', startMs: 900, endMs: 920 },
+      { text: ' world', startMs: 880, endMs: 1300 },
+      { text: '.', startMs: 1300, endMs: 1300 },
+      { text: '(music)', startMs: 1400, endMs: 2000 }
+    ])
+    expect(words).toEqual([
+      { text: 'Hello,', startMs: 400, endMs: 920 },
+      { text: 'world.', startMs: 920, endMs: 1300 }
+    ])
+  })
+  it('maps the stored language to a Whisper code and knows the models', () => {
+    expect(whisperLanguage('auto')).toBeNull()
+    expect(whisperLanguage('en_US')).toBe('en')
+    expect(whisperLanguage('pt-BR')).toBe('pt')
+    expect(whisperLanguage('xx')).toBeNull()
+    expect(WHISPER_LANGUAGES).toHaveLength(58)
+    expect(whisperModelFile('small')).toBe('ggml-small.bin')
+    expect(whisperModelUrl('base')).toBe('https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin')
+    expect(downloadLabel(whisperModelInfo('medium'), false)).toBe('Will download 1.5 GB on first use.')
   })
 })

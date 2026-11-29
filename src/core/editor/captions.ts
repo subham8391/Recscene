@@ -40,7 +40,16 @@ export interface CaptionConfig {
   captionOneLine: boolean
   /** Spec 207: "auto" or a locale identifier for the next generation. */
   transcriptLanguage: string
+  /** Specs 205–206: which on-device engine the next generation uses. */
+  transcriptMethod: TranscriptMethod
+  /** Spec 205: the whisper.cpp model, downloaded on first use. */
+  whisperModel: WhisperModel
+  /** Spec 205: words the model should know (product names). */
+  whisperPrompt: string
 }
+
+export type TranscriptMethod = 'whisper' | 'system'
+export type WhisperModel = 'base' | 'small' | 'medium'
 
 export const defaultCaptionConfig: CaptionConfig = {
   showTranscript: true,
@@ -49,7 +58,10 @@ export const defaultCaptionConfig: CaptionConfig = {
   captionHighlightWord: true,
   captionBackground: true,
   captionOneLine: false,
-  transcriptLanguage: 'auto'
+  transcriptLanguage: 'auto',
+  transcriptMethod: 'whisper',
+  whisperModel: 'base',
+  whisperPrompt: ''
 }
 
 export const CAPTION_SIZE_MIN = 0.5
@@ -62,6 +74,8 @@ export const CAPTION_SIZE_PRESETS: readonly { label: string; ratio: number }[] =
 export const NO_MIC = 'No microphone recorded'
 export const REGENERATE_WARNING = 'When re-generating transcript, previous transcript (and all changes you made to it) will be lost.'
 export const GENERATING_TOAST = "Transcript is being generated. You can still edit your project while it's being generated."
+export const WHISPER_NOTE = 'Transcript will be generated using the Whisper AI model on this Mac. No data will be sent to the server.'
+export const PROMPT_HELP = 'Prompt will help generating accurate transcript for your recording. It is especially useful if you talk using custom names, such as your product name.'
 export const ENGINE_NOTE = "Transcript will be generated locally using Apple's native speech recognition engine (requires macOS 26.0 or later). No data will be sent to the server."
 export const EDIT_HINT = 'Type to correct the text — ⌫ cuts words out of the video, ⌘⌫ cuts them from the transcript only.'
 export const EDIT_EMPTY = 'Edit your video by editing its text: delete words to cut them out, remove filler words and long pauses in one click.'
@@ -301,4 +315,70 @@ export function languageName(locale: string): string {
 /** Whether the word is in a cut part of the recording (spec 289 draws it struck through). */
 export function wordIsCut(w: TranscriptWord, clips: readonly Clip[]): boolean {
   return sourceToOutput(clips, w.startMs + (w.endMs - w.startMs) / 2) === null
+}
+
+// Spec 205: the whisper.cpp models, as the competitor describes them.
+export interface WhisperModelInfo {
+  id: WhisperModel
+  name: string
+  /** The download's size as shown. */
+  size: string
+  bytes: number
+  sub: string
+}
+
+export const WHISPER_MODELS: readonly WhisperModelInfo[] = [
+  { id: 'base', name: 'Base', size: '142 MB', bytes: 147_951_465, sub: 'Fastest, but less accurate.' },
+  { id: 'small', name: 'Small', size: '466 MB', bytes: 487_601_967, sub: '2.5 times slower than Base, but more accurate. Produces good results in most cases.' },
+  { id: 'medium', name: 'Medium', size: '1.5 GB', bytes: 1_533_774_781, sub: '8 times slower than Base, but more accurate. Requires 5 GB of RAM.' }
+]
+
+/** The ggml file for a model, in the app's models folder. */
+export const whisperModelFile = (model: WhisperModel): string => `ggml-${model}.bin`
+export const WHISPER_MODELS_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/'
+export const whisperModelUrl = (model: WhisperModel): string => WHISPER_MODELS_URL + whisperModelFile(model)
+export const whisperModelInfo = (model: WhisperModel): WhisperModelInfo => WHISPER_MODELS.find((m) => m.id === model) ?? WHISPER_MODELS[0]!
+export const downloadLabel = (m: WhisperModelInfo, downloaded: boolean): string => (downloaded ? 'Downloaded.' : `Will download ${m.size} on first use.`)
+
+/** Spec 207: the competitor's 58 languages and Whisper's codes; "auto" lets the model detect the language. */
+export const WHISPER_LANGUAGES: readonly { code: string; name: string }[] = [
+  ['hy', 'Armenian'], ['az', 'Azerbaijani'], ['eu', 'Basque'], ['be', 'Belarusian'], ['bn', 'Bengali'], ['bg', 'Bulgarian'], ['ca', 'Catalan'], ['zh', 'Chinese'], ['hr', 'Croatian'], ['cs', 'Czech'],
+  ['da', 'Danish'], ['nl', 'Dutch'], ['en', 'English'], ['et', 'Estonian'], ['tl', 'Filipino'], ['fi', 'Finnish'], ['fr', 'French'], ['gl', 'Galician'], ['ka', 'Georgian'], ['de', 'German'],
+  ['el', 'Greek'], ['gu', 'Gujarati'], ['he', 'Hebrew'], ['hi', 'Hindi'], ['hu', 'Hungarian'], ['is', 'Icelandic'], ['id', 'Indonesian'], ['it', 'Italian'], ['ja', 'Japanese'], ['kn', 'Kannada'],
+  ['ko', 'Korean'], ['la', 'Latin'], ['lv', 'Latvian'], ['lt', 'Lithuanian'], ['mk', 'Macedonian'], ['ms', 'Malay'], ['mt', 'Maltese'], ['no', 'Norwegian'], ['fa', 'Persian'], ['pl', 'Polish'],
+  ['pt', 'Portuguese'], ['ro', 'Romanian'], ['ru', 'Russian'], ['sr', 'Serbian'], ['sk', 'Slovak'], ['sl', 'Slovenian'], ['es', 'Spanish'], ['sw', 'Swahili'], ['sv', 'Swedish'], ['ta', 'Tamil'],
+  ['te', 'Telugu'], ['th', 'Thai'], ['tr', 'Turkish'], ['uk', 'Ukrainian'], ['ur', 'Urdu'], ['vi', 'Vietnamese'], ['cy', 'Welsh'], ['yi', 'Yiddish']
+].map(([code, name]) => ({ code: code!, name: name! }))
+
+/** The Whisper language code for a stored transcriptLanguage ("auto", "en", "en_US" or "en-US"). */
+export function whisperLanguage(transcriptLanguage: string): string | null {
+  if (!transcriptLanguage || transcriptLanguage === 'auto') return null
+  const code = transcriptLanguage.toLowerCase().split(/[-_]/)[0] ?? ''
+  return WHISPER_LANGUAGES.some((l) => l.code === code) ? code : null
+}
+
+/**
+ * Spec 205: whisper.cpp's one-word segments as transcript words. Punctuation-only
+ * pieces join the word before them, bracketed noise like [BLANK_AUDIO] or
+ * (music) is dropped, and times never run backwards.
+ */
+export function whisperWords(segments: readonly { text: string; startMs: number; endMs: number }[]): TranscriptWord[] {
+  const out: TranscriptWord[] = []
+  let last = 0
+  for (const s of segments) {
+    const text = s.text.trim()
+    if (!text || /^[[(].*[\])]$/.test(text) || /^[♪♫]+$/.test(text)) continue
+    const startMs = Math.max(last, Math.round(s.startMs))
+    const endMs = Math.max(startMs, Math.round(s.endMs))
+    const prev = out[out.length - 1]
+    if (prev && /^[^\p{L}\p{N}]+$/u.test(text)) {
+      prev.text += text
+      prev.endMs = Math.max(prev.endMs, endMs)
+      last = prev.endMs
+      continue
+    }
+    out.push({ text, startMs, endMs })
+    last = endMs
+  }
+  return out
 }

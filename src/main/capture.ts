@@ -14,7 +14,7 @@ import {
   type StartOptions
 } from '@core/captureProtocol'
 
-type Terminal = Exclude<HelperEvent, { event: 'warning' }>
+type Terminal = Exclude<HelperEvent, { event: 'warning' } | { event: 'progress' }>
 type Pending = { resolve: (e: Terminal) => void; reject: (e: Error) => void }
 
 /** Minimal shape of the child process the client drives; a test can fake it. */
@@ -85,6 +85,10 @@ export class CaptureClient extends EventEmitter {
       if (!event) continue
       if (event.event === 'warning') {
         this.emit('warning', event.message)
+        continue
+      }
+      if (event.event === 'progress') {
+        this.emit('progress', event.task, event.value)
         continue
       }
       const head = this.pending.shift()
@@ -173,6 +177,11 @@ export class CaptureClient extends EventEmitter {
   /** Spec 206: on-device transcription of an audio file. */
   transcribe(path: string, locale: string | null): Promise<Extract<HelperEvent, { event: 'transcribed' }>> {
     return this.send({ cmd: 'transcribe', path, locale }, 'transcribed')
+  }
+
+  /** Spec 205: whisper.cpp with the ggml model at `model`. */
+  transcribeWhisper(path: string, model: string, language: string | null, prompt: string | null): Promise<Extract<HelperEvent, { event: 'transcribed' }>> {
+    return this.send({ cmd: 'transcribe-whisper', path, model, language, prompt }, 'transcribed')
   }
 
   speechLocales(): Promise<string[]> {

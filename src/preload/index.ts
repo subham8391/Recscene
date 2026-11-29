@@ -8,7 +8,7 @@ import type { OpenedProject } from '@core/projectFile'
 import type { ExportSettings, ExportTarget } from '@core/editor/exportSettings'
 import type { ProjectSummary, UnfinishedRecording } from '@core/projectsHome'
 import type { MusicTrack } from '@core/editor/audio'
-import type { Transcript } from '@core/editor/captions'
+import type { Transcript, TranscriptMethod, WhisperModel } from '@core/editor/captions'
 import type { FaceSample } from '@core/editor/faceTrack'
 import type { Preset } from '@core/editor/presets'
 import type { ProjectConfig } from '@core/project'
@@ -137,7 +137,11 @@ const api = {
   /** Captions (specs 205–212): on-device transcription through the helper and subtitle files. */
   captions: {
     locales: (): Promise<string[]> => ipcRenderer.invoke('captions:locales') as Promise<string[]>,
-    generate: (locale: string | null): Promise<Transcript> => ipcRenderer.invoke('captions:generate', locale) as Promise<Transcript>,
+    generate: (locale: string | null, options: { method: TranscriptMethod; model: WhisperModel; prompt: string }): Promise<Transcript> => ipcRenderer.invoke('captions:generate', locale, options) as Promise<Transcript>,
+    /** Spec 205: which Whisper models are already on this Mac. */
+    models: (): Promise<Record<WhisperModel, boolean>> => ipcRenderer.invoke('captions:models') as Promise<Record<WhisperModel, boolean>>,
+    /** Spec 205: download and transcription progress, 0–1; an empty task means done. */
+    onProgress: (listener: (p: { task: string; value: number }) => void): (() => void) => on('captions:progress', listener),
     exportFile: (format: 'srt' | 'vtt' | 'txt', content: string, name: string): Promise<string | null> => ipcRenderer.invoke('captions:export', format, content, name) as Promise<string | null>
   },
   /** Background music (specs 218–219). */
