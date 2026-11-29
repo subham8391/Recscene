@@ -1,4 +1,4 @@
-import { micChain, normaliseGain, type MicrophoneMode } from '@core/editor/audio'
+import { micChain, normaliseGain, type Compressor, type MicrophoneMode } from '@core/editor/audio'
 
 type AnyContext = AudioContext | OfflineAudioContext
 
@@ -11,13 +11,56 @@ export function buildMicChain(ctx: AnyContext, mode: MicrophoneMode, peak: numbe
   const chain = micChain(mode)
   const output = ctx.createGain()
   let head: AudioNode = output
-  if (chain.compressor) {
+  const compressor = (p: Compressor): DynamicsCompressorNode => {
     const c = ctx.createDynamicsCompressor()
-    c.threshold.value = chain.compressor.threshold
-    c.ratio.value = chain.compressor.ratio
-    c.knee.value = chain.compressor.knee
-    c.attack.value = chain.compressor.attack
-    c.release.value = chain.compressor.release
+    c.threshold.value = p.threshold
+    c.ratio.value = p.ratio
+    c.knee.value = p.knee
+    c.attack.value = p.attack
+    c.release.value = p.release
+    return c
+  }
+  if (chain.presence) {
+    const f = ctx.createBiquadFilter()
+    f.type = 'highshelf'
+    f.frequency.value = chain.presence.hz
+    f.gain.value = chain.presence.db
+    f.connect(head)
+    head = f
+  }
+  if (chain.bands) {
+    // Spec 291 Podcast: split into three bands, compress each, sum them again.
+    const sum = ctx.createGain()
+    sum.connect(head)
+    const split = ctx.createGain()
+    const low = ctx.createBiquadFilter()
+    low.type = 'lowpass'
+    low.frequency.value = chain.bands.lowHz
+    const midLow = ctx.createBiquadFilter()
+    midLow.type = 'highpass'
+    midLow.frequency.value = chain.bands.lowHz
+    const midHigh = ctx.createBiquadFilter()
+    midHigh.type = 'lowpass'
+    midHigh.frequency.value = chain.bands.highHz
+    const high = ctx.createBiquadFilter()
+    high.type = 'highpass'
+    high.frequency.value = chain.bands.highHz
+    split.connect(low).connect(compressor(chain.bands.low)).connect(sum)
+    split.connect(midLow).connect(midHigh).connect(compressor(chain.bands.mid)).connect(sum)
+    split.connect(high).connect(compressor(chain.bands.high)).connect(sum)
+    head = split
+  }
+  if (chain.deEss) {
+    const f = ctx.createBiquadFilter()
+    f.type = 'peaking'
+    f.frequency.value = chain.deEss.hz
+    f.Q.value = chain.deEss.q
+    f.gain.value = chain.deEss.db
+    f.connect(head)
+    head = f
+  }
+  if (chain.compressor) {
+    const c = compressor(chain.compressor)
     c.connect(head)
     head = c
   }

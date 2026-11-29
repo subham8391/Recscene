@@ -5,7 +5,7 @@
  */
 import type { Clip } from './clips'
 
-export type MicrophoneMode = 'off' | 'standard' | 'loud' | 'noise-reduction'
+export type MicrophoneMode = 'off' | 'standard' | 'loud' | 'noise-reduction' | 'podcast'
 
 export interface AudioConfig {
   /** Spec 213: scales the whole mix, 0–1. */
@@ -48,20 +48,37 @@ export const defaultAudioConfig: AudioConfig = {
 /** Spec 217 maps to the modes other than off. */
 export const improvesMicrophone = (c: AudioConfig): boolean => c.microphoneMode !== 'off'
 
-export const MIC_MODES: readonly { id: MicrophoneMode; name: string; sub: string; task?: string }[] = [
+export const PODCAST_NOTE = 'Processed on this Mac with filters, not an AI model.'
+
+export const MIC_MODES: readonly { id: MicrophoneMode; name: string; sub: string; task?: string; beta?: boolean }[] = [
   { id: 'off', name: 'Off', sub: 'Plays your microphone as recorded.' },
   { id: 'standard', name: 'Standard', sub: 'Adjusts your voice to a consistent volume. Its character stays the same.' },
   { id: 'loud', name: 'Loud', sub: 'Boosts your voice to a consistent, loud volume.', task: 'Leveling audio' },
-  { id: 'noise-reduction', name: 'Noise reduction', sub: 'Boosts your voice and reduces background noise and room echo.', task: 'Reducing noise' }
+  { id: 'noise-reduction', name: 'Noise reduction', sub: 'Boosts your voice and reduces background noise and room echo.', task: 'Reducing noise' },
+  { id: 'podcast', name: 'Podcast', sub: 'Gives your voice the depth and clarity of a studio recording. Experimental.', task: 'Generating podcast audio', beta: true }
 ]
 
 /** The processing chain for a mode: a high-pass before a compressor, then make-up gain, then peak normalisation. */
+export interface Compressor {
+  threshold: number
+  ratio: number
+  knee: number
+  attack: number
+  release: number
+}
+
 export interface MicChain {
   highpassHz: number | null
   lowpassHz: number | null
-  compressor: { threshold: number; ratio: number; knee: number; attack: number; release: number } | null
+  compressor: Compressor | null
   makeup: number
   normalise: boolean
+  /** Spec 291 Podcast: a static de-esser cut (peaking filter) before the bands. */
+  deEss?: { hz: number; q: number; db: number }
+  /** Spec 291 Podcast: three-band compression; the bands are split at lowHz and highHz and summed. */
+  bands?: { lowHz: number; highHz: number; low: Compressor; mid: Compressor; high: Compressor }
+  /** Spec 291 Podcast: a presence shelf after the bands. */
+  presence?: { hz: number; db: number }
 }
 
 export function micChain(mode: MicrophoneMode): MicChain {
@@ -69,6 +86,23 @@ export function micChain(mode: MicrophoneMode): MicChain {
     case 'standard': return { highpassHz: 60, lowpassHz: null, compressor: { threshold: -24, ratio: 3, knee: 10, attack: 0.005, release: 0.15 }, makeup: 1.2, normalise: true }
     case 'loud': return { highpassHz: 70, lowpassHz: null, compressor: { threshold: -30, ratio: 6, knee: 6, attack: 0.003, release: 0.1 }, makeup: 1.8, normalise: true }
     case 'noise-reduction': return { highpassHz: 120, lowpassHz: 9000, compressor: { threshold: -28, ratio: 4, knee: 8, attack: 0.004, release: 0.2 }, makeup: 1.4, normalise: true }
+    case 'podcast':
+      return {
+        highpassHz: 80,
+        lowpassHz: null,
+        compressor: null,
+        makeup: 1.3,
+        normalise: true,
+        deEss: { hz: 7000, q: 1.2, db: -4 },
+        bands: {
+          lowHz: 250,
+          highHz: 4000,
+          low: { threshold: -26, ratio: 2, knee: 8, attack: 0.01, release: 0.2 },
+          mid: { threshold: -24, ratio: 3, knee: 8, attack: 0.005, release: 0.15 },
+          high: { threshold: -28, ratio: 2.5, knee: 6, attack: 0.003, release: 0.1 }
+        },
+        presence: { hz: 3000, db: 2 }
+      }
     default: return { highpassHz: null, lowpassHz: null, compressor: null, makeup: 1, normalise: false }
   }
 }
