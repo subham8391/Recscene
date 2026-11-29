@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { backgroundLabel, backgroundSource, bundledName, libraryName, MIC_MODES, MUSIC_CATEGORIES, MUTED_MIC, MUTED_SYSTEM, type AudioConfig, type MusicTrack } from '@core/editor/audio'
+import { backgroundLabel, backgroundSource, bundledName, libraryName, MIC_MODES, MUSIC_CATEGORIES, MUTED_MIC, MUTED_SYSTEM, PODCAST_NOTE, type AudioConfig, type MusicTrack } from '@core/editor/audio'
 import type { CursorConfig } from '@core/editor/cursor'
 
 interface Props {
@@ -72,10 +72,11 @@ export function AudioPanel({ config, hasMic, voiceOverCount, assetsUrl, libraryU
         <div className="modes" role="radiogroup" aria-label="Microphone audio mode">
           {MIC_MODES.map((m) => (
             <button key={m.id} type="button" role="radio" aria-checked={config.microphoneMode === m.id} className={`mode${config.microphoneMode === m.id ? ' mode--on' : ''}`} disabled={!hasMic} onClick={() => onConfig({ microphoneMode: m.id })}>
-              <b>{m.name}</b><small>{m.sub}</small>
+              <b>{m.name}{m.beta && <span className="chip chip--beta">Beta</span>}</b><small>{m.sub}</small>
             </button>
           ))}
         </div>
+        {config.microphoneMode === 'podcast' && <p className="note">{PODCAST_NOTE}</p>}
         <label className="toggle"><span><b>Stereo mode</b><small>When enabled, the microphone is in stereo, if disabled it will be mono.</small></span><input type="checkbox" checked={config.microphoneInStereoMode} onChange={(e) => onConfig({ microphoneInStereoMode: e.target.checked })} /></label>
       </section>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backgroundLabel, backgroundSource, bundledName, clipAudible, defaultAudioConfig, improvesMicrophone, isAudioFile, libraryName, masterGain, micChain, micGain, musicGain, musicSegments, normaliseGain, systemGain } from './audio'
+import { backgroundLabel, backgroundSource, bundledName, clipAudible, defaultAudioConfig, improvesMicrophone, isAudioFile, libraryName, masterGain, MIC_MODES, micChain, micGain, musicGain, musicSegments, normaliseGain, systemGain } from './audio'
 import { defaultClip } from './clips'
 
 const clip = { ...defaultClip(10000), volume: 0.8, systemAudioVolume: 0.5 }
@@ -38,6 +38,19 @@ describe('microphone modes (specs 217, 14)', () => {
     expect(micChain('noise-reduction')).toMatchObject({ highpassHz: 120, lowpassHz: 9000 })
     expect(improvesMicrophone(defaultAudioConfig)).toBe(false)
     expect(improvesMicrophone({ ...defaultAudioConfig, microphoneMode: 'loud' })).toBe(true)
+  })
+
+  it('podcast is a three-band chain with a de-esser and a presence shelf, no AI', () => {
+    const p = micChain('podcast')
+    expect(p.highpassHz).toBe(80)
+    expect(p.compressor).toBeNull()
+    expect(p.bands?.lowHz).toBe(250)
+    expect(p.bands?.highHz).toBe(4000)
+    expect(p.bands?.mid.ratio).toBe(3)
+    expect(p.deEss).toEqual({ hz: 7000, q: 1.2, db: -4 })
+    expect(p.presence).toEqual({ hz: 3000, db: 2 })
+    expect(p.normalise).toBe(true)
+    expect(MIC_MODES.find((m) => m.id === 'podcast')?.beta).toBe(true)
   })
 
   it('normalises to the target peak within limits', () => {

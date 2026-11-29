@@ -1,4 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
+import type { MicrophoneMode } from '@core/editor/audio'
 import { fitBox, outputRatio, type Box } from '@core/editor/aspect'
 import { gradientCss, screenLayout, shadowCss, withAlpha } from '@core/editor/background'
 import { cameraAtRest, cameraStep, cameraViewport, cursorAt, targetViewport, viewportTransform, type CameraState, type CursorSample } from '@core/editor/camera'
@@ -47,7 +48,7 @@ interface Props {
   /** Gains for the current moment (specs 213–220): microphone, system audio, background music, master. */
   audio: { mic: number; system: number; music: number; master: number }
   /** Spec 217's mode for the microphone chain. */
-  micMode: 'off' | 'standard' | 'loud' | 'noise-reduction'
+  micMode: MicrophoneMode
   /** Background music url (specs 218–219), looping from project start in output time. */
   musicUrl: string | null
   /** Output time, for the music loop. */
