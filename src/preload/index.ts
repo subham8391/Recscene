@@ -86,6 +86,8 @@ const api = {
     copyFrame: (png: ArrayBuffer): Promise<void> => ipcRenderer.invoke('project:copyFrame', png) as Promise<void>,
     /** Face tracking: the face positions in camera.mov, computed on first use and cached in the bundle. */
     faces: (): Promise<FaceSample[]> => ipcRenderer.invoke('project:faces') as Promise<FaceSample[]>,
+    /** Spec 285: the person matte movie for camera.mov (computed once, Apple silicon); its file name in the bundle. */
+    matte: (): Promise<string> => ipcRenderer.invoke('project:matte') as Promise<string>,
     exportFrame: (png: ArrayBuffer, timeMs: number): Promise<string | null> => ipcRenderer.invoke('project:exportFrame', png, timeMs) as Promise<string | null>,
     onOpened: (listener: (opened: OpenedProject) => void): (() => void) => on('project:opened', listener),
     close: (): Promise<void> => ipcRenderer.invoke('project:close') as Promise<void>,

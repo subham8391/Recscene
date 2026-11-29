@@ -8,8 +8,8 @@ import { springStep, type SpringParams, type SpringState } from './camera'
 import type { Ms } from '../project'
 import type { LookId } from './looks'
 
-/** `both` is the camera overlay, `split` puts them side by side, `only-camera` fills the frame, `only-screen` hides the camera. */
-export type LayoutType = 'both' | 'split' | 'only-camera' | 'only-screen'
+/** `both` is the camera overlay, `split` puts them side by side, `cutout` is the presenter without a background along the bottom edge (spec 285), `only-camera` fills the frame, `only-screen` hides the camera. */
+export type LayoutType = 'both' | 'split' | 'cutout' | 'only-camera' | 'only-screen'
 
 export interface Point01 {
   x: number
@@ -54,6 +54,10 @@ export interface CameraConfig {
   sharpen01: number
   /** Camera board: keep the face centred, from the helper's on-device face pass. */
   enableFaceTracking: boolean
+  /** Spec 285: softness of the cutout's edge, 0–1; shared by every cutout layout. */
+  cutoutEdgeFalloff01: number
+  /** Spec 285: how far the cutout's edge is pulled in, 0–8 px at 1080p. */
+  cutoutEdgeInsetPx: number
 }
 
 export const defaultCameraConfig: CameraConfig = {
@@ -70,7 +74,9 @@ export const defaultCameraConfig: CameraConfig = {
   lut: 'original',
   lutIntensity: 1,
   sharpen01: 0,
-  enableFaceTracking: false
+  enableFaceTracking: false,
+  cutoutEdgeFalloff01: 0.2,
+  cutoutEdgeInsetPx: 0
 }
 
 export const CAMERA_SIZE_MIN = 0.2
@@ -83,10 +89,17 @@ export const SPLIT_RATIOS: readonly { label: string; ratio: number }[] = [
   { label: '½ · ½', ratio: 0.5 },
   { label: '⅔ · ⅓', ratio: 1 / 3 }
 ]
-export const LAYOUT_NAMES: Record<LayoutType, string> = { both: 'Camera overlay', split: 'Split screen', 'only-camera': 'Fullscreen camera', 'only-screen': 'Hide camera' }
+export const LAYOUT_NAMES: Record<LayoutType, string> = { both: 'Camera overlay', split: 'Split screen', cutout: 'Camera cutout', 'only-camera': 'Fullscreen camera', 'only-screen': 'Hide camera' }
+/** Spec 285: the cutout's three slots along the bottom edge. */
+export const CUTOUT_POSITIONS: readonly { x: number; label: string }[] = [{ x: 0, label: 'Left' }, { x: 0.5, label: 'Centre' }, { x: 1, label: 'Right' }]
+export const CUTOUT_EDGE_INSET_MAX = 8
+export const CUTOUT_TASK = 'Preparing camera cutout'
+export const WAIT_FOR_TASKS = 'Wait for project tasks to finish (camera cutout), then try again.'
+export const CUTOUT_NEEDS_ARM = 'Camera cutout needs Apple silicon'
 export const LAYOUT_HELP: Record<LayoutType, string> = {
   both: 'Show both camera and screen',
   split: 'Screen and camera side by side',
+  cutout: 'Show the presenter without a background over the screen',
   'only-camera': 'Show camera in fullscreen mode',
   'only-screen': 'Only show the screen and hide the camera'
 }
@@ -274,6 +287,15 @@ export function placeCamera(input: PlacementInput): Placement {
     : { x: 0, y: 0, width: 1, height: 1 }
   const ratio = square ? 1 : srcRatio
   if (type === 'only-screen') return { camera: null, screen: whole, radius: 0, crop }
+  if (type === 'cutout') {
+    // Spec 285: the presenter sits on the bottom edge, as tall as the size says, shrunk during zooms; no corners.
+    const h = frame.height * clampCameraSize(input.cameraSize) * (input.zoomed ? Math.min(1, Math.max(ZOOM_SCALE_MIN, config.cameraScaleDuringZoom)) : 1)
+    const w = h * ratio
+    const margin = frame.width * 0.03
+    const slot = input.position.x <= 0.25 ? 0 : input.position.x >= 0.75 ? 1 : 0.5
+    const x = margin + (frame.width - w - margin * 2) * slot
+    return { camera: { x, y: frame.height - h, width: w, height: h }, screen: whole, radius: 0, crop }
+  }
   if (type === 'only-camera') {
     // Fill the frame with the camera (cover), roundness still applies to the box.
     const scale = Math.max(frame.width / ratio, frame.height)
@@ -348,4 +370,18 @@ export function motionBox(m: CameraMotion): Box {
 /** The camera's source time for a screen time (spec 287's delay). */
 export function cameraTimeMs(sourceMs: number, config: CameraConfig): number {
   return Math.max(0, sourceMs - config.cameraDelayMs)
+}
+
+/** Spec 285: the matte's edge treatment in pixels for a camera box `boxHeight` tall. */
+export function cutoutEdges(config: Pick<CameraConfig, 'cutoutEdgeFalloff01' | 'cutoutEdgeInsetPx'>, boxHeight: number): { blurPx: number; insetPx: number } {
+  const k = boxHeight / 1080
+  return {
+    blurPx: Math.min(1, Math.max(0, config.cutoutEdgeFalloff01)) * 24 * k,
+    insetPx: Math.min(CUTOUT_EDGE_INSET_MAX, Math.max(0, config.cutoutEdgeInsetPx)) * k * 2
+  }
+}
+
+/** Spec 285: whether any layout in play needs the person matte. */
+export function usesCutout(config: Pick<CameraConfig, 'defaultLayout'>, layouts: readonly Pick<CameraLayout, 'type' | 'isDisabled'>[]): boolean {
+  return config.defaultLayout.type === 'cutout' || layouts.some((l) => l.type === 'cutout' && !l.isDisabled)
 }

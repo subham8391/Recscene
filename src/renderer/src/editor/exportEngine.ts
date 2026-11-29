@@ -21,10 +21,11 @@ import { isLoupe, loupeGeometry, zoomAt, type ZoomRange } from '@core/editor/zoo
 import { drawLoupe } from './loupeDraw'
 import { faceAt, followFace, trackedCrop, type FaceSample } from '@core/editor/faceTrack'
 import { CLARITY_FILTER_ID, clarityStrength, DUCK_GAIN } from '@core/editor/enhance'
+import { drawCutout } from './cutoutDraw'
 import { ensureClarityFilter } from './cameraLooks'
 import { playingOutputRanges } from '@core/editor/voiceovers'
 import { applyLut, type Lut3D } from '@core/editor/lut'
-import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
+import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, cutoutEdges, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
 import { applySilence, type TimeRange } from '@core/editor/speech'
 import { hiddenOutputRanges, recordingHiddenAt, voiceOverSegments } from '@core/editor/voiceovers'
 import { cameraFilter } from '@core/editor/looks'
@@ -49,6 +50,8 @@ export interface ExportInput {
   faces?: FaceSample[]
   /** Spec 287: the project's custom .cube, applied exactly to the camera. */
   lut?: Lut3D | null
+  /** Spec 285: the person matte movie for cutout layouts. */
+  matteUrl?: string | null
   /** Specs 218–219: background music, looping from the start. */
   musicUrl?: string | null
   backgroundImageUrl: string | null
@@ -280,6 +283,19 @@ export async function runExport(
       camVideo!.onerror = () => resolve(false)
     })
     if (!ok) camVideo = null
+  }
+  let matteVideo: HTMLVideoElement | null = null
+  if (input.matteUrl && camVideo) {
+    matteVideo = document.createElement('video')
+    matteVideo.crossOrigin = 'anonymous'
+    matteVideo.src = input.matteUrl
+    matteVideo.muted = true
+    matteVideo.preload = 'auto'
+    const ok = await new Promise<boolean>((resolve) => {
+      matteVideo!.onloadeddata = () => resolve(true)
+      matteVideo!.onerror = () => resolve(false)
+    })
+    if (!ok) matteVideo = null
   }
   let camMotion: CameraMotion | null = null
   let followed: { x: number; y: number } | null = null
@@ -551,6 +567,24 @@ export async function runExport(
         const scale = Math.max(b.width / swc, b.height / shc)
         const dw = swc * scale
         const dh = shc * scale
+        if (eff.type === 'cutout' && matteVideo && matteVideo.videoWidth > 0) {
+          // Spec 285: the presenter without a background, no corners or shadow.
+          const tmp = new OffscreenCanvas(Math.max(1, Math.round(b.width)), Math.max(1, Math.round(b.height)))
+          const tctx = tmp.getContext('2d')
+          if (tctx) {
+            const edges = cutoutEdges(cfg, tmp.height)
+            drawCutout(tctx, camVideo, matteVideo, { width: camVideo.videoWidth, height: camVideo.videoHeight }, { width: matteVideo.videoWidth, height: matteVideo.videoHeight }, cr, { width: tmp.width, height: tmp.height }, { mirror: cfg.mirrorCamera, filter: camFilter, blurPx: edges.blurPx, insetPx: edges.insetPx })
+            if (input.lut) {
+              const img = tctx.getImageData(0, 0, tmp.width, tmp.height)
+              applyLut(img.data, input.lut, cfg.lutIntensity)
+              tctx.putImageData(img, 0, 0)
+            }
+            ctx.save()
+            ctx.globalAlpha = Math.min(1, camMotion.alpha.value)
+            ctx.drawImage(tmp, b.x, b.y)
+            ctx.restore()
+          }
+        } else {
         ctx.save()
         ctx.globalAlpha = Math.min(1, camMotion.alpha.value)
         ctx.beginPath()
@@ -580,6 +614,7 @@ export async function runExport(
           ctx.drawImage(camVideo, sxc, syc, swc, shc, b.x + (b.width - dw) / 2, b.y + (b.height - dh) / 2, dw, dh)
         }
         ctx.restore()
+        }
       }
     }
   }
@@ -607,6 +642,7 @@ export async function runExport(
         const outputMs = (i * 1000) / settings.fps
         await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
         if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        if (matteVideo) await seekTo(matteVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
         const drawStart = performance.now()
         drawFrame(outputMs)
         lastRenderMs = performance.now() - drawStart
@@ -661,6 +697,7 @@ export async function runExport(
         const outputMs = (i * 1000) / settings.fps
         await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
         if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        if (matteVideo) await seekTo(matteVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
         const drawStart = performance.now()
         drawFrame(outputMs)
         lastRenderMs = performance.now() - drawStart
@@ -683,6 +720,7 @@ export async function runExport(
         const outputMs = (i * 1000) / settings.fps
         await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
         if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        if (matteVideo) await seekTo(matteVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
         const drawStart = performance.now()
         drawFrame(outputMs)
         lastRenderMs = performance.now() - drawStart
@@ -703,6 +741,7 @@ export async function runExport(
         const outputMs = (i * 1000) / settings.fps
         await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
         if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        if (matteVideo) await seekTo(matteVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
         const drawStart = performance.now()
         drawFrame(outputMs)
         lastRenderMs = performance.now() - drawStart

@@ -108,6 +108,8 @@ enum Command {
     case speechLocales
     /// Face tracking: the largest face per sample at 5 fps.
     case faces(path: String)
+    /// Spec 285: a person matte of a video as a grey movie.
+    case matte(path: String, output: String)
 
     static func parse(_ line: String) throws -> Command {
         guard let data = line.data(using: .utf8) else { throw ProtocolError.badCommand("not utf-8") }
@@ -145,6 +147,10 @@ enum Command {
         case "faces":
             struct F: Decodable { let path: String }
             return .faces(path: try decoder.decode(F.self, from: data).path)
+        case "matte":
+            struct M: Decodable { let path: String; let output: String }
+            let m = try decoder.decode(M.self, from: data)
+            return .matte(path: m.path, output: m.output)
         case "mark":
             struct M: Decodable { let kind: String? }
             return .mark(kind: try decoder.decode(M.self, from: data).kind ?? "marker")
@@ -256,6 +262,7 @@ enum OutEvent: Encodable {
     case transcribed(language: String, words: [TranscriptWord])
     case speechLocales([String])
     case faces([Faces.Sample])
+    case matted(output: String, frames: Int)
     case warning(message: String)
     case error(code: String, message: String)
 
@@ -325,6 +332,8 @@ enum OutEvent: Encodable {
             try c.encode("speechLocales", forKey: .event); try c.encode(locales, forKey: .locales)
         case .faces(let samples):
             try c.encode("faces", forKey: .event); try c.encode(samples, forKey: .samples)
+        case let .matted(output, frames):
+            try c.encode("matted", forKey: .event); try c.encode(output, forKey: .output); try c.encode(frames, forKey: .frames)
         case .warning(let message):
             try c.encode("warning", forKey: .event); try c.encode(message, forKey: .message)
         case let .error(code, message):
