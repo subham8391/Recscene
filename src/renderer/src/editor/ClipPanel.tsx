@@ -27,6 +27,8 @@ interface Props {
   index: number
   sourceDurationMs: number
   hasMic: boolean
+  /** Spec 94: the system-audio slider shows only when the recording has that track. */
+  hasSystemAudio: boolean
   typing: TypingGroup[]
   /** Spec 92: the remembered suggestion speed and how to change it. */
   typingSpeed: number
@@ -41,7 +43,7 @@ interface Props {
 }
 
 /** The Clip inspector from the Clips board (specs 80–99 controls). */
-export function ClipPanel({ clips, clip, index, sourceDurationMs, hasMic, typing, typingSpeed, onTypingSpeed, clipboard, onClips, onAction, onApplyTyping, onIgnoreTyping, onCrop, onCropAspect }: Props): React.JSX.Element {
+export function ClipPanel({ clips, clip, index, sourceDurationMs, hasMic, hasSystemAudio, typing, typingSpeed, onTypingSpeed, clipboard, onClips, onAction, onApplyTyping, onIgnoreTyping, onCrop, onCropAspect }: Props): React.JSX.Element {
   const set = (patch: Partial<ClipSettings>): void => onClips(updateClip(clips, clip.id, patch))
   const trimmed = hasTrim(clips, clip.id, sourceDurationMs)
   const prev = clips[index - 1]
@@ -93,14 +95,14 @@ export function ClipPanel({ clips, clip, index, sourceDurationMs, hasMic, typing
       })}
       {typing.length > 1 && <button type="button" className="btn btn--ghost" onClick={() => typing.forEach((g) => onApplyTyping(g, typingSpeed))}>Apply all suggestions <kbd>⌘↩</kbd></button>}
 
-      {hasMic && (
+      {(hasMic || hasSystemAudio) && (
         <section className="sec">
           <h3>Audio for this clip</h3>
-          <div className="hd"><label htmlFor="vmic">Microphone</label><span>{Math.round(clip.volume * 100)}%</span></div>
-          <input id="vmic" type="range" min={0} max={1} step={0.01} value={clip.volume} onChange={(e) => set({ volume: Math.round(Number(e.target.value) * 10) / 10 })} list="vol-options" />
+          {hasMic && <div className="hd"><label htmlFor="vmic">Microphone</label><span>{Math.round(clip.volume * 100)}%</span></div>}
+          {hasMic && <input id="vmic" type="range" min={0} max={1} step={0.01} value={clip.volume} onChange={(e) => set({ volume: Math.round(Number(e.target.value) * 10) / 10 })} list="vol-options" />}
           <datalist id="vol-options">{VOLUME_OPTIONS.map((v) => <option key={v} value={v} />)}</datalist>
-          <div className="hd"><label htmlFor="vsys">System audio</label><span>{Math.round(clip.systemAudioVolume * 100)}%</span></div>
-          <input id="vsys" type="range" min={0} max={1} step={0.01} value={clip.systemAudioVolume} onChange={(e) => set({ systemAudioVolume: Math.round(Number(e.target.value) * 10) / 10 })} list="vol-options" />
+          {hasSystemAudio && <div className="hd"><label htmlFor="vsys">System audio</label><span>{Math.round(clip.systemAudioVolume * 100)}%</span></div>}
+          {hasSystemAudio && <input id="vsys" type="range" min={0} max={1} step={0.01} value={clip.systemAudioVolume} onChange={(e) => set({ systemAudioVolume: Math.round(Number(e.target.value) * 10) / 10 })} list="vol-options" />}
         </section>
       )}
 

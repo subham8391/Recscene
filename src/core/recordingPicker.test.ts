@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   addSavedDimensions,
   applyAspect,
+  audioBundleIdsFor,
   cameraLabel,
+  systemAudioLabel,
   cameraDenied,
   cameraStatus,
   CAMERA_PERMISSION_NEEDED,
@@ -167,5 +169,24 @@ describe('camera choice (spec 8)', () => {
     const p = pickerPrefsFrom({ recordCamera: true, cameraDeviceId: 'x', hideCameraPreview: true, webcamPreviewType: 'full-frame', maximumWebcamHeight: 720 })
     expect(p).toMatchObject({ recordCamera: true, cameraDeviceId: 'x', hideCameraPreview: true, webcamPreviewType: 'full-frame', maximumWebcamHeight: 720 })
     expect(pickerPrefsFrom({ maximumWebcamHeight: 4000, webcamPreviewType: 'oval', cameraDeviceId: '' })).toMatchObject({ maximumWebcamHeight: 1080, webcamPreviewType: 'square', cameraDeviceId: null })
+  })
+})
+
+describe('system audio from selected apps (spec 18)', () => {
+  const apps = [{ pid: 1, name: 'Safari', bundleId: 'com.apple.Safari' }, { pid: 2, name: 'Music', bundleId: 'com.apple.Music' }]
+  it('labels the card and lists the chosen apps', () => {
+    expect(systemAudioLabel({ systemAudio: 'all', systemAudioApps: [] }, apps)).toBe('All apps')
+    expect(systemAudioLabel({ systemAudio: 'none', systemAudioApps: ['com.apple.Safari'] }, apps)).toBe("Don't record")
+    expect(systemAudioLabel({ systemAudio: 'apps', systemAudioApps: [] }, apps)).toBe('No app chosen')
+    expect(systemAudioLabel({ systemAudio: 'apps', systemAudioApps: ['com.apple.Music'] }, apps)).toBe('Music')
+    expect(systemAudioLabel({ systemAudio: 'apps', systemAudioApps: ['com.apple.Music', 'com.apple.Safari', 'gone'] }, apps)).toBe('2 apps')
+    expect(audioBundleIdsFor({ systemAudio: 'apps', systemAudioApps: ['gone', 'com.apple.Safari'] }, apps)).toEqual(['com.apple.Safari'])
+    expect(audioBundleIdsFor({ systemAudio: 'all', systemAudioApps: ['com.apple.Safari'] }, apps)).toEqual([])
+  })
+  it('reads the mode and the app list from disk', () => {
+    const p = pickerPrefsFrom({ systemAudio: 'apps', systemAudioApps: ['a', 3, ''] })
+    expect(p.systemAudio).toBe('apps')
+    expect(p.systemAudioApps).toEqual(['a'])
+    expect(pickerPrefsFrom({ systemAudio: 'weird' }).systemAudio).toBe('all')
   })
 })

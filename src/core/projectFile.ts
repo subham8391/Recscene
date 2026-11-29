@@ -20,6 +20,8 @@ export interface NewProjectInput {
   mic?: { file: string }
   /** Spec 8: the webcam track, when one was recorded. */
   camera?: { width: number; height: number; file: string }
+  /** Spec 94: whether screen.mov carries a system-audio track. */
+  systemAudio?: boolean
   events: RecordedEvents
   flags?: number[]
   /** Spec 102–103: zoom level for the generated zooms; null skips generation. */
@@ -42,6 +44,7 @@ export function newProject(input: NewProjectInput): Project {
       screen: input.screen,
       ...(input.mic ? { microphone: input.mic } : {}),
       ...(input.camera ? { camera: input.camera } : {}),
+      ...(input.systemAudio !== undefined ? { systemAudio: input.systemAudio } : {}),
       clicks: input.events.clicks,
       keys: input.events.keys
     },

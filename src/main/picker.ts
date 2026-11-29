@@ -6,7 +6,7 @@ import type { Preferences } from './preferences'
 import type { RecordingService } from './recording'
 import { createOverlayWindow } from './windows'
 
-const PREF_KEYS: (keyof PickerPrefs)[] = ['source', 'recordingCountdownDuration', 'recordingAreaCropPresets', 'recordMicrophone', 'systemAudio', 'recordingAreaCover', 'lastArea', 'showSpeakerNotes', 'hideDesktopContentWhileRecording', 'enableAutoGainControl', 'enableVoiceRecordingEnhancements', 'recordCamera', 'cameraDeviceId', 'hideCameraPreview', 'webcamPreviewType', 'maximumWebcamHeight', 'showQuickExportWidget']
+const PREF_KEYS: (keyof PickerPrefs)[] = ['source', 'recordingCountdownDuration', 'recordingAreaCropPresets', 'recordMicrophone', 'systemAudio', 'systemAudioApps', 'recordingAreaCover', 'lastArea', 'showSpeakerNotes', 'hideDesktopContentWhileRecording', 'enableAutoGainControl', 'enableVoiceRecordingEnhancements', 'recordCamera', 'cameraDeviceId', 'hideCameraPreview', 'webcamPreviewType', 'maximumWebcamHeight', 'showQuickExportWidget']
 
 /**
  * The recording picker (specs 1–5, 13, 17, 21, 31): a transparent window the
@@ -93,7 +93,7 @@ export class Picker {
     const displays: DisplayInfo[] = screen.getAllDisplays().map((d) => ({ id: d.id, bounds: d.bounds, scale: d.scaleFactor, isMain: d.id === primary.id }))
     const [permissions, targets, free, cameras] = await Promise.all([
       this.recording.permissions(false),
-      this.recording.listTargets().catch(() => ({ displays: [], windows: [] })),
+      this.recording.listTargets().catch(() => ({ displays: [], windows: [], apps: [] })),
       statfs(this.projectsRoot()).then((s) => s.bavail * s.bsize).catch(() => 0),
       this.recording.listCameras().catch(() => [])
     ])
@@ -105,7 +105,8 @@ export class Picker {
       permissions,
       prefs: this.pickerPrefs(),
       freeSpaceBytes: free,
-      cameras
+      cameras,
+      apps: targets.apps ?? []
     }
   }
 
@@ -128,7 +129,7 @@ export class Picker {
       const cameras = await this.recording.listCameras().catch(() => [])
       cameraName = selectedCamera({ ...prefs, recordCamera: true, cameraDeviceId: camera }, cameras).camera?.name ?? null
     }
-    const result = await this.recording.start({ target, mic: request.mic, systemAudio: request.systemAudio, micAutoGain: request.micAutoGain, micEnhance: request.micEnhance, excludeProcessIds: [process.pid], ...(camera ? { camera, cameraMaxHeight: request.cameraMaxHeight, cameraName } : {}) })
+    const result = await this.recording.start({ target, mic: request.mic, systemAudio: request.systemAudio, audioBundleIds: request.audioBundleIds, micAutoGain: request.micAutoGain, micEnhance: request.micEnhance, excludeProcessIds: [process.pid], ...(camera ? { camera, cameraMaxHeight: request.cameraMaxHeight, cameraName } : {}) })
     if (request.source === 'area' && prefs.recordingAreaCover) this.becomeCover()
     else this.close()
     return result

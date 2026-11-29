@@ -16,9 +16,9 @@ One JSON object per line on stdin (commands) and stdout (events). Commands are a
 | --- | --- |
 | `{"cmd":"ping"}` | `{"event":"pong","version":"0.1.0"}` |
 | `{"cmd":"permissions","request":false}` | `{"event":"permissions","screen":true,"inputMonitoring":false,"accessibility":false,"microphone":"granted"}` |
-| `{"cmd":"list"}` | `{"event":"targets","displays":[…],"windows":[…]}` |
+| `{"cmd":"list"}` | `{"event":"targets","displays":[…],"windows":[…],"apps":[{"pid":…,"name":"Safari","bundleId":"com.apple.Safari"}]}` |
 | `{"cmd":"cameras"}` | `{"event":"cameras","cameras":[{"id":"…","name":"FaceTime HD Camera","maxHeight":1920}]}` |
-| `{"cmd":"start","target":…,"outputDir":"/path/Name.recscene","mic":false,"systemAudio":false,"fps":60,"showCursor":false,"codec":"h264","excludeProcessIds":[],"micAutoGain":true,"micEnhance":false,"camera":null,"cameraMaxHeight":1080}` | `{"event":"started","outputDir":"…","width":3600,"height":2338}` |
+| `{"cmd":"start","target":…,"outputDir":"/path/Name.recscene","mic":false,"systemAudio":false,"fps":60,"showCursor":false,"codec":"h264","excludeProcessIds":[],"audioBundleIds":[],"micAutoGain":true,"micEnhance":false,"camera":null,"cameraMaxHeight":1080}` | `{"event":"started","outputDir":"…","width":3600,"height":2338}` |
 | `{"cmd":"pause"}` | `{"event":"paused","timeMs":4210.5}` — frames and audio are dropped until resume; the file stays contiguous |
 | `{"cmd":"resume"}` | `{"event":"resumed","timeMs":4210.5}` |
 | `{"cmd":"mark","kind":"marker"}` | `{"event":"marked","kind":"marker","timeMs":9120.0}` — `kind` is `marker` or `flag`; the time excludes pauses |
@@ -27,7 +27,7 @@ One JSON object per line on stdin (commands) and stdout (events). Commands are a
 | `{"cmd":"import","path":"/x.gif","output":"/p.recscene/screen.mov"}` | `{"event":"imported","output":"…","durationMs":…,"width":…,"height":…,"converted":true}` — mp4/mov with H.264 or HEVC are copied, anything else and GIFs are converted to H.264 |
 | `{"cmd":"mux","video":"/tmp/v.mp4","audio":"/tmp/a.wav","output":"/out.mp4","container":"mp4"}` | `{"event":"muxed","output":"…","durationMs":…}` — passes the video track through and encodes the WAV as AAC; `audio` may be null. `"container":"mov"` writes a QuickTime movie with the WAV's own LPCM instead (ProRes export) |
 | `{"cmd":"encode","pipe":"/tmp/frames.fifo","width":1920,"height":1080,"fps":30,"codec":"prores422hq","output":"/tmp/v.mov"}` | `{"event":"encoded","output":"…","durationMs":…,"frames":…}` — opens the named pipe and reads width×height×4 BGRA bytes per frame until the writer closes it, writing ProRes 422 HQ with AVAssetWriter; the event comes after the last frame |
-| `{"cmd":"stop"}` | `{"event":"stopped","durationMs":4233.3,"frames":239,"files":{"screen":"…/screen.mov","events":"…/events.json","mic":"…/mic.m4a","camera":"…/camera.mov"},"micOffsetMs":12.5,"cameraWidth":1280,"cameraHeight":720}` |
+| `{"cmd":"stop"}` | `{"event":"stopped","durationMs":4233.3,"frames":239,"files":{"screen":"…/screen.mov","events":"…/events.json","mic":"…/mic.m4a","camera":"…/camera.mov"},"micOffsetMs":12.5,"cameraWidth":1280,"cameraHeight":720,"systemAudio":true}` — `audioBundleIds` (spec 18) limits the system-audio track to those apps through a second, audio-only stream; `systemAudio` says whether screen.mov has an audio track |
 
 `excludeProcessIds` lists process ids whose windows are left out of a display or area capture, so the app's own overlays never appear in the footage.
 

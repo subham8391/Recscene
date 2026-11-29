@@ -8,6 +8,9 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     let width: Int
     let height: Int
     private let stream: SCStream
+    /// Spec 18: an audio-only stream over the chosen apps; the main stream then carries no audio.
+    private let appAudioStream: SCStream?
+    private let appAudioRelay: AudioRelay?
     private let writer: AVAssetWriter
     private let videoInput: AVAssetWriterInput
     private let audioInput: AVAssetWriterInput?
@@ -22,6 +25,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     private var idleTimer: DispatchSourceTimer?
     private let frameInterval: CMTime
     private(set) var frames = 0
+    var recordsSystemAudio: Bool { audioInput != nil }
     var onFirstFrame: ((CMTime) -> Void)?
     var onStreamError: ((Error) -> Void)?
 
@@ -42,7 +46,8 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         config.pixelFormat = kCVPixelFormatType_32BGRA
         config.showsCursor = options.showCursor
         config.queueDepth = 8
-        config.capturesAudio = options.systemAudio
+        let perApp = options.systemAudio && resolved.audioFilter != nil
+        config.capturesAudio = options.systemAudio && !perApp
         config.excludesCurrentProcessAudio = true
         config.sampleRate = 48_000
         config.channelCount = 2
@@ -82,14 +87,34 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         }
 
         stream = SCStream(filter: filter, configuration: config, delegate: nil)
+        if perApp, let audioFilter = resolved.audioFilter {
+            let audioConfig = SCStreamConfiguration()
+            audioConfig.width = 2
+            audioConfig.height = 2
+            audioConfig.minimumFrameInterval = CMTime(value: 1, timescale: 1)
+            audioConfig.capturesAudio = true
+            audioConfig.excludesCurrentProcessAudio = true
+            audioConfig.sampleRate = 48_000
+            audioConfig.channelCount = 2
+            appAudioStream = SCStream(filter: audioFilter, configuration: audioConfig, delegate: nil)
+            appAudioRelay = AudioRelay()
+        } else {
+            appAudioStream = nil
+            appAudioRelay = nil
+        }
         super.init()
         try stream.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
-        if options.systemAudio { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
+        if options.systemAudio && !perApp { try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: queue) }
+        if let appAudioStream, let appAudioRelay {
+            appAudioRelay.onAudio = { [weak self] sample in self?.stream(appAudioStream, didOutputSampleBuffer: sample, of: .audio) }
+            try appAudioStream.addStreamOutput(appAudioRelay, type: .audio, sampleHandlerQueue: queue)
+        }
     }
 
     func start() async throws {
         guard writer.startWriting() else { throw ProtocolError.writer(writer.error?.localizedDescription ?? "startWriting failed") }
         try await stream.startCapture()
+        try await appAudioStream?.startCapture()
         // A static screen sends no frames; repeat the last one every second so the file keeps growing,
         // fragments keep landing on disk (spec 40) and the duration stays right.
         let timer = DispatchSource.makeTimerSource(queue: queue)
@@ -130,6 +155,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     func cancel() async {
         idleTimer?.cancel()
         try? await stream.stopCapture()
+        try? await appAudioStream?.stopCapture()
         queue.sync {
             if writer.status == .writing { writer.cancelWriting() }
         }
@@ -216,5 +242,13 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         lastPTS = pts
         writer.startSession(atSourceTime: pts)
         onFirstFrame?(pts)
+    }
+}
+
+/// Spec 18: forwards the audio samples of the per-app stream to the recorder.
+final class AudioRelay: NSObject, SCStreamOutput {
+    var onAudio: ((CMSampleBuffer) -> Void)?
+    func stream(_ stream: SCStream, didOutputSampleBuffer sample: CMSampleBuffer, of type: SCStreamOutputType) {
+        if type == .audio { onAudio?(sample) }
     }
 }

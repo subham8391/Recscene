@@ -53,6 +53,8 @@ struct StartOptions: Codable {
     var codec = "h264"
     /// Processes whose windows are left out of a display or area capture (the app's own overlays).
     var excludeProcessIds: [Int32] = []
+    /// Spec 18: record system audio from these apps only (bundle ids); empty means every app.
+    var audioBundleIds: [String] = []
     /// Spec 15: automatic gain control on the microphone (default on).
     var micAutoGain = true
     /// Spec 16: voice processing (noise suppression) while recording the microphone.
@@ -72,6 +74,7 @@ struct StartOptions: Codable {
         showCursor = try c.decodeIfPresent(Bool.self, forKey: .showCursor) ?? false
         codec = try c.decodeIfPresent(String.self, forKey: .codec) ?? "h264"
         excludeProcessIds = try c.decodeIfPresent([Int32].self, forKey: .excludeProcessIds) ?? []
+        audioBundleIds = try c.decodeIfPresent([String].self, forKey: .audioBundleIds) ?? []
         micAutoGain = try c.decodeIfPresent(Bool.self, forKey: .micAutoGain) ?? true
         micEnhance = try c.decodeIfPresent(Bool.self, forKey: .micEnhance) ?? false
         camera = try c.decodeIfPresent(String.self, forKey: .camera)
@@ -198,6 +201,13 @@ struct DisplayInfo: Codable {
     var isMain: Bool
 }
 
+/// Spec 18: a running app the system-audio picker can choose.
+struct AppInfo: Codable {
+    var pid: Int32
+    var name: String
+    var bundleId: String
+}
+
 struct WindowInfo: Codable {
     var id: UInt32
     var title: String
@@ -226,10 +236,10 @@ struct StoppedFiles: Codable {
 enum OutEvent: Encodable {
     case pong(version: String)
     case permissions(PermissionsInfo)
-    case targets(displays: [DisplayInfo], windows: [WindowInfo])
+    case targets(displays: [DisplayInfo], windows: [WindowInfo], apps: [AppInfo])
     case cameras([CameraInfo])
     case started(outputDir: String, width: Int, height: Int)
-    case stopped(durationMs: Double, files: StoppedFiles, micOffsetMs: Double?, frames: Int, cameraWidth: Int?, cameraHeight: Int?)
+    case stopped(durationMs: Double, files: StoppedFiles, micOffsetMs: Double?, frames: Int, cameraWidth: Int?, cameraHeight: Int?, systemAudio: Bool)
     case paused(timeMs: Double)
     case resumed(timeMs: Double)
     case marked(kind: String, timeMs: Double)
@@ -248,6 +258,7 @@ enum OutEvent: Encodable {
         case durationMs, files, micOffsetMs, frames, message, code, timeMs, kind, hasAudio, output, converted
         case camera, cameras, cameraWidth, cameraHeight
         case language, words, locales
+        case apps, systemAudio
     }
 
     func encode(to encoder: Encoder) throws {
@@ -264,15 +275,16 @@ enum OutEvent: Encodable {
             try c.encode(p.camera, forKey: .camera)
         case .cameras(let list):
             try c.encode("cameras", forKey: .event); try c.encode(list, forKey: .cameras)
-        case let .targets(displays, windows):
+        case let .targets(displays, windows, apps):
             try c.encode("targets", forKey: .event)
-            try c.encode(displays, forKey: .displays); try c.encode(windows, forKey: .windows)
+            try c.encode(displays, forKey: .displays); try c.encode(windows, forKey: .windows); try c.encode(apps, forKey: .apps)
         case let .started(outputDir, width, height):
             try c.encode("started", forKey: .event)
             try c.encode(outputDir, forKey: .outputDir)
             try c.encode(width, forKey: .width); try c.encode(height, forKey: .height)
-        case let .stopped(durationMs, files, micOffsetMs, frames, cameraWidth, cameraHeight):
+        case let .stopped(durationMs, files, micOffsetMs, frames, cameraWidth, cameraHeight, systemAudio):
             try c.encode("stopped", forKey: .event)
+            try c.encode(systemAudio, forKey: .systemAudio)
             try c.encode(durationMs, forKey: .durationMs)
             try c.encode(files, forKey: .files)
             try c.encodeIfPresent(micOffsetMs, forKey: .micOffsetMs)

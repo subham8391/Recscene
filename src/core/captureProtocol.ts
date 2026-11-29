@@ -14,6 +14,13 @@ export interface DisplayTarget {
   isMain: boolean
 }
 
+/** Spec 18: a running app the system-audio picker can choose. */
+export interface AppTarget {
+  pid: number
+  name: string
+  bundleId: string
+}
+
 export interface WindowTarget {
   id: number
   title: string
@@ -36,6 +43,8 @@ export interface StartOptions {
   outputDir: string
   mic?: boolean
   systemAudio?: boolean
+  /** Spec 18: record system audio from these apps only (bundle ids); empty means every app. */
+  audioBundleIds?: string[]
   fps?: number
   showCursor?: boolean
   codec?: 'h264' | 'hevc'
@@ -96,10 +105,10 @@ export interface StoppedFiles {
 export type HelperEvent =
   | { event: 'pong'; version: string }
   | ({ event: 'permissions' } & Permissions)
-  | { event: 'targets'; displays: DisplayTarget[]; windows: WindowTarget[] }
+  | { event: 'targets'; displays: DisplayTarget[]; windows: WindowTarget[]; apps?: AppTarget[] }
   | { event: 'cameras'; cameras: CameraInfo[] }
   | { event: 'started'; outputDir: string; width: number; height: number }
-  | { event: 'stopped'; durationMs: number; files: StoppedFiles; micOffsetMs?: number; frames: number; cameraWidth?: number; cameraHeight?: number }
+  | { event: 'stopped'; durationMs: number; files: StoppedFiles; micOffsetMs?: number; frames: number; cameraWidth?: number; cameraHeight?: number; systemAudio?: boolean }
   | { event: 'paused'; timeMs: number }
   | { event: 'resumed'; timeMs: number }
   | { event: 'marked'; kind: 'marker' | 'flag'; timeMs: number }

@@ -993,6 +993,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
                 index={selectedIndex}
                 sourceDurationMs={sourceDurationMs}
                 hasMic={!!opened.media.mic}
+                hasSystemAudio={project.recording.systemAudio !== false}
                 typing={typing}
                 typingSpeed={prefs.typingPreferredSpeed}
                 onTypingSpeed={(speed) => setPrefs({ typingPreferredSpeed: speed })}
