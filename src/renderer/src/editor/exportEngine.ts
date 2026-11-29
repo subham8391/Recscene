@@ -232,7 +232,9 @@ export async function runExport(
   const totalMs = outputDurationMs(input.clips)
   const frames = Math.max(1, Math.ceil((totalMs / 1000) * settings.fps))
   const startedAt = Date.now()
-  const progress = (phase: ExportProgress['phase'], frame: number, message?: string): void => onProgress({ phase, frame, frames, startedAt, ...(message ? { message } : {}) })
+  let lastRenderMs = 0
+  let lastQueue = 0
+  const progress = (phase: ExportProgress['phase'], frame: number, message?: string): void => onProgress({ phase, frame, frames, startedAt, renderMs: lastRenderMs, queue: lastQueue, ...(message ? { message } : {}) })
 
   progress('preparing', 0)
   const job = await window.recscene.export.begin({ target, projectName: input.projectName, settings, size })
@@ -562,11 +564,14 @@ export async function runExport(
         const outputMs = (i * 1000) / settings.fps
         await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
         if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        const drawStart = performance.now()
         drawFrame(outputMs)
+        lastRenderMs = performance.now() - drawStart
         const frame = new VideoFrame(canvas, { timestamp: Math.round(outputMs * 1000), duration: Math.round(dt * 1000) })
         encoder.encode(frame, { keyFrame: i % (settings.fps * 2) === 0 })
         frame.close()
         if (encodeError) throw encodeError
+        lastQueue = encoder.encodeQueueSize
         if (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 10))
         progress('rendering', i + 1)
       }
@@ -613,11 +618,14 @@ export async function runExport(
         const outputMs = (i * 1000) / settings.fps
         await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
         if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        const drawStart = performance.now()
         drawFrame(outputMs)
+        lastRenderMs = performance.now() - drawStart
         const frame = new VideoFrame(canvas, { timestamp: Math.round(outputMs * 1000), duration: Math.round(dt * 1000) })
         encoder.encode(frame, { keyFrame: i % (settings.fps * 2) === 0 })
         frame.close()
         if (encodeError) throw encodeError
+        lastQueue = encoder.encodeQueueSize
         if (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 10))
         progress('rendering', i + 1)
       }
@@ -632,7 +640,9 @@ export async function runExport(
         const outputMs = (i * 1000) / settings.fps
         await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
         if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        const drawStart = performance.now()
         drawFrame(outputMs)
+        lastRenderMs = performance.now() - drawStart
         const img = ctx.getImageData(0, 0, size.width, size.height)
         swizzleToBgra(img.data)
         await window.recscene.export.frame(job.id, img.data.buffer as ArrayBuffer)
@@ -650,7 +660,9 @@ export async function runExport(
         const outputMs = (i * 1000) / settings.fps
         await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
         if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        const drawStart = performance.now()
         drawFrame(outputMs)
+        lastRenderMs = performance.now() - drawStart
         const rgba = ctx.getImageData(0, 0, size.width, size.height).data
         const palette = quantize(rgba, settings.quality === 'high' ? 256 : settings.quality === 'medium' ? 128 : 64)
         const index = applyPalette(rgba, palette)

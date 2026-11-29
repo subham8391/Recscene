@@ -65,6 +65,8 @@ const api = {
     open: (tab?: SettingsTab): Promise<void> => ipcRenderer.invoke('settings:open', tab) as Promise<void>,
     openPane: (pane: string): Promise<void> => ipcRenderer.invoke('settings:openPane', pane) as Promise<void>,
     openAppData: (): Promise<void> => ipcRenderer.invoke('settings:openAppData') as Promise<void>,
+    /** Specs 265: the folder with recscene.log and its backups. */
+    openLogs: (): Promise<void> => ipcRenderer.invoke('settings:openLogs') as Promise<void>,
     openChangelog: (): Promise<void> => ipcRenderer.invoke('settings:openChangelog') as Promise<void>,
     reset: (): Promise<AppSettings> => ipcRenderer.invoke('settings:reset') as Promise<AppSettings>,
     copyDiagnostics: (): Promise<string> => ipcRenderer.invoke('settings:copyDiagnostics') as Promise<string>,

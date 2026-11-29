@@ -25,7 +25,7 @@ import {
   type TypingGroup
 } from '@core/editor/clips'
 import { applyCropAspect, cropFromFractions, cropToFractions } from '@core/editor/crop'
-import { addZoomAt, automaticZooms, duplicateZoom, removeZoom, setAllDisabled, splitZoom, stepZoomLevel, updateZoom, zoomSettings, type ZoomRange, type ZoomSettings, isLoupe, type ZoomStyle } from '@core/editor/zooms'
+import { addZoomAt, automaticZooms, duplicateZoom, removeZoom, setAllDisabled, splitZoom, stepZoomLevel, updateZoom, zoomSettings, type ZoomRange, type ZoomSettings, isLoupe, type ZoomStyle, zoomAt } from '@core/editor/zooms'
 import { addMaskAt, applyOpacityToAll, disableAllMasks, maskAt, maskSettings, nudgeRegion, pasteMaskSettings, removeMask, splitMask, updateMask, type Mask, type MaskSettings, type MaskType } from '@core/editor/masks'
 import { addLayoutAt, applyCameraSizeToAll, layoutAt, layoutSettings, pasteLayoutSettings, removeLayout, splitLayout, stepPosition, updateLayout, type CameraLayout, type LayoutSettings, type LayoutType, type MoveDirection } from '@core/editor/cameraLayout'
 import { appPrefsFrom } from '@core/appPrefs'
@@ -139,10 +139,12 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [splitMode, setSplitMode] = useState(false)
   /** Spec 79: the seasonal snow preference; the season itself is a date check (localStorage.recsceneSnow = '1' in DevTools forces it, to check the effect out of season). */
   const [snowOn, setSnowOn] = useState(false)
+  /** Spec 266: Settings › Advanced › Debug video frame info. */
+  const [videoDebug, setVideoDebug] = useState(false)
   const snowSeason = useMemo(() => isSnowSeason(new Date()) || localStorage.getItem('recsceneSnow') === '1', [])
   useEffect(() => {
-    void window.recscene.prefs.get().then((raw) => setSnowOn(raw['enableSnow'] !== false))
-    return window.recscene.prefs.onChanged((s) => setSnowOn(s.enableSnow))
+    void window.recscene.prefs.get().then((raw) => { setSnowOn(raw['enableSnow'] !== false); setVideoDebug(raw['enableVideoDebugInfo'] === true) })
+    return window.recscene.prefs.onChanged((s) => { setSnowOn(s.enableSnow); setVideoDebug(s.enableVideoDebugInfo) })
   }, [])
   const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(null)
   const [draftLayouts, setDraftLayouts] = useState<CameraLayout[] | null>(null)
@@ -810,6 +812,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
 
       <main className="stage">
         {badge && !cropping && <div className="stage__badge" aria-hidden="true"><span className="tl__dot" style={{ background: badge.color }} />{badge.text}</div>}
+        {videoDebug && <pre className="stage__debug" aria-label="Video debug">{`source ${formatTransport(sourceMs)}  output ${formatTransport(pb.timeMs)}  frame ${Math.floor((pb.timeMs / 1000) * 60)} @60\nrate ${pb.speed}×  zoom ${(zoomAt(zooms, sourceMs)?.zoom ?? 1).toFixed(2)}×  quality ${prefs.playbackQualityMode}  preview ${prefs.playbackPreviewMaxHeight}p`}</pre>}
         {notice && (
           <p className="notice stage__notice" role="alert">
             {notice} <button type="button" className="btn btn--ghost" onClick={onDismissNotice}>Dismiss</button>
