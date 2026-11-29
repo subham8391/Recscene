@@ -134,12 +134,28 @@ export function selectedCamera(prefs: PickerPrefs, cameras: readonly CameraInfo[
   return { camera: cameras[0] ?? null, missing: prefs.cameraDeviceId !== null && cameras.length > 0 }
 }
 
-/** The camera row's second line: "FaceTime HD Camera · 1080p" or "Not recorded" (short enough for the 190px card). */
-export function cameraLabel(prefs: PickerPrefs, cameras: readonly CameraInfo[]): string {
+export const CAMERA_PERMISSION_NEEDED = 'Permission needed'
+
+/** True when macOS has refused the camera, so recording goes on without it (spec 8). */
+export function cameraDenied(permission: Permissions['camera'] | undefined): boolean {
+  return permission === 'denied' || permission === 'restricted'
+}
+
+/** The camera row's second line: "FaceTime HD Camera · 1080p", "Not recorded" or "Permission needed" (short enough for the 190px card). */
+export function cameraLabel(prefs: PickerPrefs, cameras: readonly CameraInfo[], permission?: Permissions['camera']): string {
+  if (prefs.recordCamera && cameraDenied(permission)) return CAMERA_PERMISSION_NEEDED
   const { camera } = selectedCamera(prefs, cameras)
   if (!prefs.recordCamera) return 'Not recorded'
   if (!camera) return NO_CAMERA
   return `${camera.name} · ${Math.min(camera.maxHeight, prefs.maximumWebcamHeight)}p`
+}
+
+/** The status line's camera word: what the recording will actually do with the camera. */
+export function cameraStatus(prefs: PickerPrefs, cameras: readonly CameraInfo[], permission?: Permissions['camera']): string {
+  if (!prefs.recordCamera) return 'camera off'
+  if (cameraDenied(permission)) return 'camera off · permission denied'
+  if (!selectedCamera(prefs, cameras).camera) return 'camera off · none connected'
+  return 'camera on'
 }
 
 export function countdownLabel(ms: number | null): string {

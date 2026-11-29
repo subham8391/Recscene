@@ -10,6 +10,7 @@ import { importedBundleName, isUnfinishedBundle } from '@core/recovery'
 import { appPrefsFrom } from '@core/appPrefs'
 import type { ProjectConfig } from '@core/project'
 import { CaptureClient, resolveHelperPath } from './capture'
+import { removeIfEmpty } from './emptyFolder'
 import type { Preferences } from './preferences'
 
 export type RendererStartOptions = Omit<StartOptions, 'outputDir'> & { name?: string; cameraName?: string | null }
@@ -114,7 +115,14 @@ export class RecordingService extends EventEmitter {
     const createdAt = new Date()
     const projectDir = join(projectsRoot(), recordingFolderName(createdAt))
     await mkdir(projectDir, { recursive: true })
-    const started = await this.client.start({ ...options, outputDir: projectDir })
+    let started: Awaited<ReturnType<CaptureClient['start']>>
+    try {
+      started = await this.client.start({ ...options, outputDir: projectDir })
+    } catch (e) {
+      // The helper refused (permission, camera, target gone): leave no empty bundle in the library.
+      await removeIfEmpty(projectDir)
+      throw e
+    }
     this.current = { projectDir, createdAt, width: started.width, height: started.height, mic: options.mic ?? false, cameraName: options.cameraName ?? null, options, session: startSession(Date.now()) }
     this.emit('started', options)
     this.publish()
