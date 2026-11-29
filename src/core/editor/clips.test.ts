@@ -24,8 +24,7 @@ import {
   trimmedMs,
   typingGroups,
   updateClip,
-  type Clip
-} from './clips'
+  type Clip, typingCardText } from './clips'
 
 const D = 10_000
 const one = (): Clip => defaultClip(D, 'a')
@@ -143,5 +142,15 @@ describe('typing suggestions', () => {
     expect(r.clips.map((c) => [c.sourceStartMs, c.sourceEndMs, c.speed])).toEqual([[0, 2000, 1], [2000, 5000, 3], [5000, D, 1]])
     const atStart = applyTypingSuggestion([one()], { startMs: 20, endMs: 3000, keystrokes: 9 }, 3)
     expect(atStart.clips.map((c) => [c.sourceStartMs, c.sourceEndMs, c.speed])).toEqual([[0, 3000, 3], [3000, D, 1]])
+  })
+})
+
+describe('typing card (spec 92, Clips board)', () => {
+  it('names the range, the length and the speed', () => {
+    const t = typingCardText({ startMs: 12_000, endMs: 18_400, keystrokes: 40 }, 3, (ms) => (ms / 1000).toFixed(1))
+    expect(t.title).toBe('Typing detected · 12.0 – 18.4')
+    expect(t.question).toBe('6.4 s of continuous typing. Speed this part up to 3× and keep the rest at 1×?')
+    expect(t.button).toBe('Speed up 3×')
+    expect(typingCardText({ startMs: 0, endMs: 1500, keystrokes: 4 }, 2.5, String).button).toBe('Speed up 2.5×')
   })
 })

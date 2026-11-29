@@ -1,6 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './railIcons'
-import { clipOutputMs, outputOffsets, sourceToOutput, trimClip, trimmedMs, type Clip } from '@core/editor/clips'
+import { clipOutputMs, outputOffsets, sourceToOutput, trimClip, trimmedMs, type Clip, type TypingGroup } from '@core/editor/clips'
 import { speedLabel } from '@core/editor/playback'
 import { panView, rulerTicks, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView, type TimelineView } from '@core/editor/timelineView'
 import { waveformBars } from '@core/editor/waveform'
@@ -29,6 +29,8 @@ export interface TrackVisibility {
 interface Props {
   project: Project
   clips: Clip[]
+  /** Spec 92: unresolved typing groups, drawn as keyboard markers on the clips track. */
+  typing?: TypingGroup[]
   sourceDurationMs: number
   markers: RecordingMarker[]
   durationMs: number
@@ -99,7 +101,7 @@ const TRACKS: { id: TrackId; name: string; color: string; key: string; forced?: 
 
 /** The timeline (specs 50–51, 58–62, 80–87): toolbar, ruler, clips with trim handles, tracks, waveform, playhead. */
 export function Timeline(props: Props): React.JSX.Element {
-  const { project, clips, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction } = props
+  const { project, clips, typing, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction } = props
   const zoomDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: ZoomRange[]; moved: boolean } | null>(null)
   const layoutDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: CameraLayout[]; moved: boolean } | null>(null)
   const maskDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: Mask[]; moved: boolean } | null>(null)
@@ -320,6 +322,11 @@ export function Timeline(props: Props): React.JSX.Element {
 
   const clipsRow = (
           <div className="tl__row tl__row--clips">
+            {(typing ?? []).map((g) => {
+              const at = sourceToOutput(clips, g.startMs)
+              if (at === null) return null
+              return <span key={g.startMs} className="tl__typing" style={{ left: x(at) }} title={`Typing detected · ${formatClock(g.endMs - g.startMs)} · speed it up from the clip inspector`}><Icon name="shortcuts" size={12} /></span>
+            })}
             {clips.map((c, i) => {
               const start = offsets[i] ?? 0
               const end = start + clipOutputMs(c)

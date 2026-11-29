@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import {
   applySpeedToAll,
   canApplySpeedToAll,
@@ -7,12 +6,12 @@ import {
   isAudioMuted,
   mergeWith,
   removeTrim,
-  TYPING_SPEED_DEFAULT,
   TYPING_SPEED_MAX,
   TYPING_SPEED_MIN,
   type Clip,
   type ClipSettings,
   type TypingGroup,
+  typingCardText,
   updateClip,
   VOLUME_OPTIONS
 } from '@core/editor/clips'
@@ -29,6 +28,9 @@ interface Props {
   sourceDurationMs: number
   hasMic: boolean
   typing: TypingGroup[]
+  /** Spec 92: the remembered suggestion speed and how to change it. */
+  typingSpeed: number
+  onTypingSpeed: (speed: number) => void
   clipboard: ClipSettings | null
   onClips: (clips: Clip[]) => void
   onAction: (id: string) => void
@@ -39,8 +41,7 @@ interface Props {
 }
 
 /** The Clip inspector from the Clips board (specs 80–99 controls). */
-export function ClipPanel({ clips, clip, index, sourceDurationMs, hasMic, typing, clipboard, onClips, onAction, onApplyTyping, onIgnoreTyping, onCrop, onCropAspect }: Props): React.JSX.Element {
-  const [typingSpeed, setTypingSpeed] = useState(TYPING_SPEED_DEFAULT)
+export function ClipPanel({ clips, clip, index, sourceDurationMs, hasMic, typing, typingSpeed, onTypingSpeed, clipboard, onClips, onAction, onApplyTyping, onIgnoreTyping, onCrop, onCropAspect }: Props): React.JSX.Element {
   const set = (patch: Partial<ClipSettings>): void => onClips(updateClip(clips, clip.id, patch))
   const trimmed = hasTrim(clips, clip.id, sourceDurationMs)
   const prev = clips[index - 1]
@@ -73,23 +74,24 @@ export function ClipPanel({ clips, clip, index, sourceDurationMs, hasMic, typing
         <p className="note">{isAudioMuted(clip) ? 'Above 2× the clip’s audio is muted automatically; the audio track shows it hatched.' : 'Above 2× the clip’s audio is muted automatically; the audio track shows it hatched.'}</p>
       </section>
 
-      {typing.length > 0 && (
-        <section className="card" aria-label="Typing detected">
-          <div className="row"><span className="dot" style={{ background: 'var(--clip)' }} /><b>Typing detected · {typing.length} {typing.length === 1 ? 'part' : 'parts'}</b></div>
-          <small>You are typing during {typing.length === 1 ? 'this part' : 'these parts'} of the recording. Speed it up using the options below.</small>
-          <label className="field--inline">Speed<input type="range" min={TYPING_SPEED_MIN} max={TYPING_SPEED_MAX} step={0.5} value={typingSpeed} onChange={(e) => setTypingSpeed(Number(e.target.value))} /><span>{typingSpeed.toFixed(1)}×</span></label>
-          <ul className="typing">
-            {typing.map((g) => (
-              <li key={g.startMs}>
-                <span>{formatTimecode(g.startMs)} – {formatTimecode(g.endMs)} · {g.keystrokes} keys</span>
-                <button type="button" className="btn btn--accent btn--sm" onClick={() => onApplyTyping(g, typingSpeed)}>Speed up {typingSpeed.toFixed(1)}×</button>
-                <button type="button" className="btn btn--ghost btn--sm" onClick={() => onIgnoreTyping(g)}>Ignore</button>
-              </li>
-            ))}
-          </ul>
-          {typing.length > 1 && <button type="button" className="btn btn--ghost btn--sm" onClick={() => typing.forEach((g) => onApplyTyping(g, typingSpeed))}>Apply all suggestions</button>}
-        </section>
-      )}
+      {typing.map((g) => {
+        const t = typingCardText(g, typingSpeed, (ms) => formatTransport(ms).slice(0, -1))
+        return (
+          <section key={g.startMs} className="card card--typing" aria-label="Typing detected">
+            <div className="row"><span className="dot" style={{ background: 'var(--clip)' }} /><b>{t.title}</b></div>
+            <small>{t.question}</small>
+            <div className="typing__actions">
+              <button type="button" className="btn btn--accent" onClick={() => onApplyTyping(g, typingSpeed)}>{t.button}</button>
+              <button type="button" className="btn btn--ghost" onClick={() => onIgnoreTyping(g)}>Ignore</button>
+            </div>
+            <details className="disclosure disclosure--flat">
+              <summary>Change speed…</summary>
+              <label className="field--inline">Speed<input type="range" min={TYPING_SPEED_MIN} max={TYPING_SPEED_MAX} step={0.5} value={typingSpeed} aria-label="Typing speed-up" onChange={(e) => onTypingSpeed(Number(e.target.value))} /><span>{typingSpeed.toFixed(1)}×</span></label>
+            </details>
+          </section>
+        )
+      })}
+      {typing.length > 1 && <button type="button" className="btn btn--ghost" onClick={() => typing.forEach((g) => onApplyTyping(g, typingSpeed))}>Apply all suggestions <kbd>⌘↩</kbd></button>}
 
       {hasMic && (
         <section className="sec">

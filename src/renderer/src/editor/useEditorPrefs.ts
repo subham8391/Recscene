@@ -19,6 +19,8 @@ export interface EditorPrefs {
   reelPreviewMode: 'instagram' | 'tiktok' | null
   /** Spec 221: the microphone chosen for voice-overs. */
   voiceoverPreferredMicrophoneId: string | null
+  /** Spec 92: the speed the typing suggestion offers, remembered across projects. */
+  typingPreferredSpeed: number
 }
 
 export const defaultEditorPrefs: EditorPrefs = {
@@ -33,7 +35,8 @@ export const defaultEditorPrefs: EditorPrefs = {
   playbackQualityMode: 'high-quality',
   previewMotionBlur: false,
   reelPreviewMode: null,
-  voiceoverPreferredMicrophoneId: null
+  voiceoverPreferredMicrophoneId: null,
+  typingPreferredSpeed: 3
 }
 
 export function editorPrefsFrom(raw: Record<string, unknown>): EditorPrefs {
@@ -51,7 +54,8 @@ export function editorPrefsFrom(raw: Record<string, unknown>): EditorPrefs {
     playbackQualityMode: raw['playbackQualityMode'] === 'high-speed' ? 'high-speed' : 'high-quality',
     previewMotionBlur: raw['previewMotionBlur'] === true,
     reelPreviewMode: raw['reelPreviewMode'] === 'instagram' || raw['reelPreviewMode'] === 'tiktok' ? raw['reelPreviewMode'] : null,
-    voiceoverPreferredMicrophoneId: typeof raw['voiceoverPreferredMicrophoneId'] === 'string' ? raw['voiceoverPreferredMicrophoneId'] : null
+    voiceoverPreferredMicrophoneId: typeof raw['voiceoverPreferredMicrophoneId'] === 'string' ? raw['voiceoverPreferredMicrophoneId'] : null,
+    typingPreferredSpeed: typeof raw['typingPreferredSpeed'] === 'number' && raw['typingPreferredSpeed'] >= 1.5 && raw['typingPreferredSpeed'] <= 8 ? raw['typingPreferredSpeed'] : 3
   }
 }
 
