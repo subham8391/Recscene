@@ -20,6 +20,9 @@ import { outputSize, videoBitrate, vp9Bitrate, type ExportProgress, type ExportS
 import { isLoupe, loupeGeometry, zoomAt, type ZoomRange } from '@core/editor/zooms'
 import { drawLoupe } from './loupeDraw'
 import { faceAt, followFace, trackedCrop, type FaceSample } from '@core/editor/faceTrack'
+import { CLARITY_FILTER_ID, clarityStrength, DUCK_GAIN } from '@core/editor/enhance'
+import { ensureClarityFilter } from './cameraLooks'
+import { playingOutputRanges } from '@core/editor/voiceovers'
 import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
 import { applySilence, type TimeRange } from '@core/editor/speech'
 import { hiddenOutputRanges, recordingHiddenAt, voiceOverSegments } from '@core/editor/voiceovers'
@@ -148,6 +151,13 @@ async function mixAudio(input: ExportInput, totalMs: number): Promise<AudioBuffe
   for (const r of hiddenOutputRanges(input.project.voiceOvers, input.clips)) {
     original.gain.setValueAtTime(0, r.startMs / 1000)
     original.gain.setValueAtTime(1, r.endMs / 1000)
+  }
+  // Enhance board: duck the original audio under every voice-over.
+  if (cfg.duckUnderVoiceOver) {
+    for (const r of playingOutputRanges(input.project.voiceOvers, input.clips)) {
+      original.gain.setTargetAtTime(DUCK_GAIN, Math.max(0, r.startMs / 1000 - 0.1), 0.05)
+      original.gain.setTargetAtTime(1, r.endMs / 1000, 0.1)
+    }
   }
   // Microphone (214, 217, 14): cleaned up by the mode's chain, folded to mono unless stereo mode is on.
   const micRaw = input.micUrl && !cfg.muteMicrophone ? await decode(input.micUrl) : null
@@ -381,7 +391,15 @@ export async function runExport(
     ctx.clip()
     // Specs 146–147: the screen's motion blur from pans and zoom changes.
     const screenBlur = loupe ? 0 : screenBlurPx(camera, screen.width, cfg.motionBlurAmount, cfg.motionBlurScreenMoveAmount, cfg.motionBlurScreenZoomAmount)
-    if (screenBlur > 0.4) ctx.filter = `blur(${screenBlur.toFixed(1)}px)`
+    // Spec 284: the clarity pass when the screen is drawn larger than its pixels.
+    let clarity = 0
+    if (cfg.clarity && !loupe && video.videoWidth > 0) {
+      const motionPx = (Math.hypot(camera.x.velocity, camera.y.velocity) * screen.width * view.scale * dt) / 1000
+      clarity = clarityStrength((screen.width * view.scale) / video.videoWidth, motionPx)
+      if (clarity > 0) ensureClarityFilter(clarity)
+    }
+    const screenFilter = [screenBlur > 0.4 ? `blur(${screenBlur.toFixed(1)}px)` : '', clarity > 0 ? `url(#${CLARITY_FILTER_ID})` : ''].filter(Boolean).join(' ')
+    if (screenFilter) ctx.filter = screenFilter
     ctx.translate(screen.x + screen.width / 2 - view.center.x * screen.width * view.scale, screen.y + screen.height / 2 - view.center.y * screen.height * view.scale)
     ctx.scale(view.scale, view.scale)
     const sx = crop ? crop.x * video.videoWidth : 0

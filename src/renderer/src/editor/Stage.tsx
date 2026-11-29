@@ -12,7 +12,8 @@ import { applySilence, type TimeRange } from '@core/editor/speech'
 import { recordingHiddenAt, voiceOverPlayingAt, type VoiceOver } from '@core/editor/voiceovers'
 import type { Clip } from '@core/editor/clips'
 import { cameraFilter } from '@core/editor/looks'
-import { ensureSharpenFilter } from './cameraLooks'
+import { ensureClarityFilter, ensureSharpenFilter } from './cameraLooks'
+import { CLARITY_FILTER_ID, clarityStrength } from '@core/editor/enhance'
 import type { Project } from '@core/project'
 import { CursorLayer } from './CursorLayer'
 import { MaskLayer } from './MaskLayer'
@@ -116,10 +117,10 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
   /** The zoom the camera is animating from or to; decides how the preview presents it (spec 283). */
   const lastZoom = useRef<ZoomRange | null>(null)
   const loupeDrawn = useRef(false)
-  const latest = useRef({ sourceMs, faces, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, frame: { width: 0, height: 0 }, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', silenceGaps, recordingHidden: false })
+  const latest = useRef({ sourceMs, faces, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, frame: { width: 0, height: 0 }, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', highQuality: previewQuality === 'high-quality', silenceGaps, recordingHidden: false })
   const [size, setSize] = useState({ width: 0, height: 0 })
   useEffect(() => {
-    latest.current = { ...latest.current, sourceMs, faces, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', silenceGaps, recordingHidden: recordingHiddenAt(voiceOvers, clips, outputMs) }
+    latest.current = { ...latest.current, sourceMs, faces, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', highQuality: previewQuality === 'high-quality', silenceGaps, recordingHidden: recordingHiddenAt(voiceOvers, clips, outputMs) }
   })
 
   useLayoutEffect(() => {
@@ -279,7 +280,16 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
         // Specs 146–147: the screen blurs with pans and zoom changes (off in performance mode, spec 70).
         const cfg = latest.current.config
         const blur = latest.current.blurOn && !loupe ? screenBlurPx(camera.current, el.clientWidth, cfg.motionBlurAmount, cfg.motionBlurScreenMoveAmount, cfg.motionBlurScreenZoomAmount) : 0
-        el.style.filter = blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : ''
+        // Spec 284: sharpen the screen while a zoom draws it larger than its pixels (high quality only), fading with motion.
+        const sv0 = video.current
+        let clarity = 0
+        if (cfg.clarity && latest.current.highQuality && !loupe && sv0 && sv0.videoWidth > 0) {
+          const drawScale = (el.clientWidth * v.scale * (window.devicePixelRatio || 1)) / sv0.videoWidth
+          const motionPx = (Math.hypot(camera.current.x.velocity, camera.current.y.velocity) * el.clientWidth * v.scale * dt) / 1000
+          clarity = clarityStrength(drawScale, motionPx)
+          if (clarity > 0) ensureClarityFilter(clarity)
+        }
+        el.style.filter = [blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : '', clarity > 0 ? `url(#${CLARITY_FILTER_ID})` : ''].filter(Boolean).join(' ')
       }
       const lc = loupeCanvas.current
       const sv = video.current

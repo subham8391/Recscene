@@ -248,6 +248,21 @@ export function detectFillers(words: readonly TranscriptWord[], language: string
   })
 }
 
+/** Enhance board: fillers to cut at a level; aggressive also takes a word repeated right after itself. */
+export function fillerRangesAt(words: readonly TranscriptWord[], clips: readonly Clip[], level: 'light' | 'standard' | 'aggressive'): { startMs: number; endMs: number }[] {
+  const out: { startMs: number; endMs: number }[] = []
+  const norm = (t: string): string => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '')
+  for (let i = 0; i < words.length; i += 1) {
+    const w = words[i]!
+    if (w.hidden || sourceToOutput(clips, w.startMs) === null) continue
+    const prev = words[i - 1]
+    const repeated = level === 'aggressive' && !!prev && !prev.hidden && norm(prev.text).length > 1 && norm(prev.text) === norm(w.text) && w.startMs - prev.endMs < 600
+    const filler = w.filler === 1 || (level !== 'light' && w.filler === 2)
+    if (filler || repeated) out.push({ startMs: Math.max(0, w.startMs - 30), endMs: w.endMs + 30 })
+  }
+  return out
+}
+
 /** Every present tier-1 filler as a cut range (spec 290 "Remove N filler words"). */
 export function fillerRanges(words: readonly TranscriptWord[], clips: readonly Clip[]): { startMs: number; endMs: number }[] {
   return words.filter((w) => w.filler === 1 && !w.hidden && sourceToOutput(clips, w.startMs) !== null).map((w) => ({ startMs: Math.max(0, w.startMs - 30), endMs: w.endMs + 30 }))

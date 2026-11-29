@@ -33,8 +33,9 @@ import { canRedo, canUndo, createHistory, record, redo, undo } from '@core/edito
 import { isAutoType } from '@core/editor/zooms'
 import { LAYOUT_NAMES } from '@core/editor/cameraLayout'
 import { maskLabel } from '@core/editor/masks'
-import { languageName } from '@core/editor/captions'
+import { languageName, fillerRangesAt } from '@core/editor/captions'
 import { AnimationPanel } from './AnimationPanel'
+import { EnhancePanel } from './EnhancePanel'
 import { ItemsPanel } from './ItemsPanel'
 import { Icon } from './railIcons'
 import { showsSidebar, showsTimeline, togglePreview, toggleSidebar, toggleTimeline, type LayoutState } from '@core/editor/layout'
@@ -63,7 +64,9 @@ import { CameraPanel, LayoutPanel } from './CameraPanel'
 import { MaskPanel } from './MaskPanel'
 import { VoiceOverPanel } from './VoiceOverPanel'
 import { VoiceoverRecorder } from './VoiceoverRecorder'
-import { addVoiceOver, applyVolumeToAll as applyVoiceVolumeToAll, canStartAt, recordingLimitMs, removeVoiceOver, updateVoiceOver, VOICEOVER_ADDED, type VoiceOver } from '@core/editor/voiceovers'
+import { addVoiceOver, applyVolumeToAll as applyVoiceVolumeToAll, canStartAt, recordingLimitMs, removeVoiceOver, updateVoiceOver, VOICEOVER_ADDED, voiceOverPlayingAt, type VoiceOver } from '@core/editor/voiceovers'
+import { DUCK_GAIN, enhanceSummary } from '@core/editor/enhance'
+import { lookById } from '@core/editor/looks'
 import { ShortcutsPanel } from './ShortcutsPanel'
 import { AudioPanel } from './AudioPanel'
 import { CaptionsPanel, TranscriptEditor } from './CaptionsPanel'
@@ -97,6 +100,7 @@ const PANELS: { id: string; label: string; key: string; color?: string }[] = [
   { id: 'shortcuts', label: 'Shortcuts', key: '⌘6', color: 'var(--shortcut)' },
   { id: 'captions', label: 'Captions', key: '⌘4', color: 'var(--caption)' },
   { id: 'audio', label: 'Audio', key: '⌘5', color: 'var(--voice)' },
+  { id: 'enhance', label: 'Enhance', key: '⌘8', color: 'var(--accent)' },
   { id: 'animations', label: 'Animation', key: '⌘7' }
 ]
 
@@ -789,7 +793,9 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   // The rail lights the section of the selected item (Main board: Zooms while a zoom is selected).
   const activeRail = selectedZoom ? 'zooms' : selectedClip ? 'clips' : selectedMask ? 'masks' : selectedLayout ? 'camera' : selectedVoiceOver ? 'audio' : panel
   const hiddenShortcutCount = Object.keys(project.config.hiddenShortcuts ?? {}).length
-  const panelSubtitle = panel === 'cursor' ? 'whole project' : panel === 'camera' ? (hasCamera ? 'default layout' : 'no camera recorded') : panel === 'shortcuts' ? `${project.recording.keys.length} pressed${hiddenShortcutCount ? ` · ${hiddenShortcutCount} hidden` : ''}` : panel === 'captions' && project.transcript ? `${languageName(project.transcript.language)} · ${cues.length} cues` : null
+  // Enhance board: the original audio sits at DUCK_GAIN while a voice-over plays.
+  const duck = project.config.duckUnderVoiceOver && voiceOverPlayingAt(voiceOvers, clips, pb.timeMs) ? DUCK_GAIN : 1
+  const panelSubtitle = panel === 'enhance' ? enhanceSummary(lookById(project.config.lut).name, project.config.clarity) : panel === 'cursor' ? 'whole project' : panel === 'camera' ? (hasCamera ? 'default layout' : 'no camera recorded') : panel === 'shortcuts' ? `${project.recording.keys.length} pressed${hiddenShortcutCount ? ` · ${hiddenShortcutCount} hidden` : ''}` : panel === 'captions' && project.transcript ? `${languageName(project.transcript.language)} · ${cues.length} cues` : null
   // The stage badge (Main board): what the inspector is editing, in one line over the preview.
   const badge: { color: string; text: string } | null = selectedZoom
     ? { color: 'var(--zoom)', text: `Zoom ${selectedZoomIndex + 1} · ${isAutoType(selectedZoom.type) ? 'Auto' : 'Manual'} · ${Math.round(selectedZoom.zoom * 100)}%${isLoupe(selectedZoom) ? ' · Loupe' : ''}` }
@@ -880,7 +886,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           sourceMs={sourceMs}
           playing={pb.playing && preview === null && !cropping}
           rate={pb.speed * (currentClip?.speed ?? 1)}
-          audio={{ mic: currentClip ? micGain(currentClip, project.config) : 0, system: currentClip ? systemGain(currentClip, project.config) : 0, music: musicGain(project.config), master: masterGain(project.config) }}
+          audio={{ mic: (currentClip ? micGain(currentClip, project.config) : 0) * duck, system: (currentClip ? systemGain(currentClip, project.config) : 0) * duck, music: musicGain(project.config), master: masterGain(project.config) }}
           micMode={project.config.microphoneMode}
           musicUrl={musicUrl}
           outputMs={preview ?? pb.timeMs}
@@ -1031,6 +1037,25 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               onSelectClip={(id) => { setSelectedClipId(id); setSelectedZoomId(null) }}
               onSelectMask={selectMask}
               onAdd={() => run(panel === 'zooms' ? 'addZoom' : 'addSensitiveDataMask')}
+            />
+          ) : panel === 'enhance' ? (
+            <EnhancePanel
+              config={project.config}
+              hasCamera={hasCamera}
+              hasMic={!!opened.media.mic}
+              loupeZooms={zooms.filter(isLoupe).length}
+              fillers={project.transcript ? { count: fillerRangesAt(project.transcript.words, clips, project.config.fillerLevel).length, pauses: longPauses(project.transcript.words, clips).length, language: languageName(project.transcript.language) } : null}
+              voiceOverCount={voiceOvers.length}
+              onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}
+              onRemoveAll={() => {
+                if (!project.transcript) return
+                const ranges = fillerRangesAt(project.transcript.words, clips, project.config.fillerLevel)
+                const pauses = longPauses(project.transcript.words, clips)
+                const cut = cutRanges(clips, ranges)
+                setClips([...longPauses(project.transcript.words, cut)].sort((a, b) => b.startMs - a.startMs).reduce((c, p) => tightenPause(c, p), cut))
+                notify(`Removed ${ranges.length} fillers and tightened ${pauses.length} pauses`)
+              }}
+              onAction={run}
             />
           ) : panel === 'animations' ? (
             <AnimationPanel
