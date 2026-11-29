@@ -3167,3 +3167,22 @@ select.input:focus-visible {
   margin: 6px 0 2px;
   accent-color: var(--accent);
 }
+
+/* Spec 292: the AI voice-over card */
+.card--ai {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.card--ai .field--stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.row--ai {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}

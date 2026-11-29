@@ -16,6 +16,7 @@ import { offerRecovery } from './recovery'
 import { LibraryService } from './library'
 import { MusicService } from './music'
 import { AnalyticsService } from './analytics'
+import { AiVoiceService } from './aiVoice'
 import { CaptionsService } from './captions'
 import { FacesService } from './faces'
 import { PresetsService } from './presets'
@@ -227,6 +228,7 @@ void app.whenReady().then(() => {
   library = new LibraryService(prefs, recording, { showResult, importVideo, mainWindow: () => mainWindow, refreshMenu })
   music = new MusicService(() => projects?.currentDir ?? null)
   captions = new CaptionsService(() => recording!.helper, projects)
+  new AiVoiceService(projects)
   new FacesService(() => recording!.helper, projects)
   presets = new PresetsService(prefs)
   recording.configSeed = () => presets!.seed()

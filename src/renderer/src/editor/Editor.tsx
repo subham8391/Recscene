@@ -66,7 +66,7 @@ import { CameraPanel, LayoutPanel } from './CameraPanel'
 import { MaskPanel } from './MaskPanel'
 import { VoiceOverPanel } from './VoiceOverPanel'
 import { VoiceoverRecorder } from './VoiceoverRecorder'
-import { addVoiceOver, applyVolumeToAll as applyVoiceVolumeToAll, canStartAt, recordingLimitMs, removeVoiceOver, updateVoiceOver, VOICEOVER_ADDED, voiceOverPlayingAt, type VoiceOver } from '@core/editor/voiceovers'
+import { addVoiceOver, applyVolumeToAll as applyVoiceVolumeToAll, canStartAt, clampDuration as clampVoiceDuration, recordingLimitMs, removeVoiceOver, updateVoiceOver, VOICEOVER_ADDED, voiceOverPlayingAt, type VoiceOver } from '@core/editor/voiceovers'
 import { DUCK_GAIN, enhanceSummary } from '@core/editor/enhance'
 import { lookById } from '@core/editor/looks'
 import { ShortcutsPanel } from './ShortcutsPanel'
@@ -196,6 +196,16 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [draftVoiceOvers, setDraftVoiceOvers] = useState<VoiceOver[] | null>(null)
   /** Spec 221: the Voiceover editor, opened at a source and output time. */
   const [recorder, setRecorder] = useState<{ sourceMs: number; outputMs: number; limitMs: number; clipSpeed: number } | null>(null)
+  /** Spec 292: the Enhance panel's Voiceover kind, the key state and a generation in flight. */
+  const [voKind, setVoKind] = useState<'record' | 'ai'>('record')
+  const [aiKeySet, setAiKeySet] = useState(false)
+  const [aiGenerating, setAiGenerating] = useState(false)
+  useEffect(() => {
+    const check = (): void => void window.recscene.aiVoice.key().then((k) => setAiKeySet(k.set)).catch(() => undefined)
+    check()
+    window.addEventListener('focus', check)
+    return () => window.removeEventListener('focus', check)
+  }, [])
   const [draftMasks, setDraftMasks] = useState<Mask[] | null>(null)
   const [maskClipboard, setMaskClipboard] = useState<MaskSettings | null>(null)
   const [backgroundImageUrl, setBackgroundImageUrl] = useState<string | null>(null)
@@ -414,6 +424,33 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const setLayouts = (next: CameraLayout[]): void => edit({ ...project, layouts: next })
   const setMasks = (next: Mask[]): void => edit({ ...project, masks: next })
   const setVoiceOvers = (next: VoiceOver[]): void => edit({ ...project, voiceOvers: next })
+  /** Spec 292: speaks the text at the playhead through the user's provider and lands it on the Voiceovers track. */
+  const generateAiVoiceOver = (text: string, voiceId: string, replace?: VoiceOver): void => {
+    const sourceMsAt = replace ? replace.sourceStartMs : outputToSource(clips, pb.timeMs)
+    const others = replace ? project.voiceOvers.filter((v) => v.id !== replace.id) : project.voiceOvers
+    const error = canStartAt(others, sourceMsAt)
+    if (error) return notify(error)
+    setAiGenerating(true)
+    window.recscene.aiVoice
+      .generate(text, voiceId)
+      .then((g) => {
+        const limitMs = recordingLimitMs(others, sourceMsAt, sourceDurationMs)
+        const item = { file: g.file, sourceStartMs: Math.round(sourceMsAt), voiceoverDurationMs: clampVoiceDuration(sourceMsAt, g.durationMs, limitMs), volume: replace?.volume ?? 1, attachMode: replace?.attachMode ?? ('all-frames' as const), hideRecording: replace?.hideRecording ?? false, isDisabled: replace?.isDisabled ?? false, ai: { voiceId: g.voiceId, text: g.text } }
+        if (replace) {
+          setVoiceOvers(updateVoiceOver(project.voiceOvers, replace.id, item))
+          notify('Voiceover updated')
+          return
+        }
+        const r = addVoiceOver(project.voiceOvers, item)
+        if (r.error) return notify(r.error)
+        setVoiceOvers(r.list)
+        setVisible((v) => ({ ...v, voiceovers: true }))
+        selectVoiceOver(r.voiceOver?.id ?? null)
+        notify(VOICEOVER_ADDED)
+      })
+      .catch((e: unknown) => notify(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)))
+      .finally(() => setAiGenerating(false))
+  }
   const selectVoiceOver = (id: string | null): void => {
     setSelectedVoiceOverId(id)
     if (id) {
@@ -628,6 +665,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         }
         case 'recordVoiceover': return openRecorder(outputToSource(clips, pb.timeMs))
         case 'removeAllVoiceovers': return void (setSelectedVoiceOverId(null), setVoiceOvers([]))
+        case 'addAiVoiceover': return void (setPanel('enhance'), setVoKind('ai'))
         case 'track:voiceovers': return toggleTrack('voiceovers')
         case 'removeSlice': {
           if (selectedVoiceOver) {
@@ -993,6 +1031,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
                 onChange={(patch) => setVoiceOvers(updateVoiceOver(voiceOvers, selectedVoiceOver.id, patch))}
                 onApplyVolumeToAll={() => { setVoiceOvers(applyVoiceVolumeToAll(voiceOvers, selectedVoiceOver.volume)); notify('Volume applied to all voiceovers') }}
                 onRemove={() => { setSelectedVoiceOverId(null); setVoiceOvers(removeVoiceOver(voiceOvers, selectedVoiceOver.id)) }}
+                onRegenerate={(text) => generateAiVoiceOver(text, selectedVoiceOver.ai?.voiceId ?? 'nova', selectedVoiceOver)}
+                regenerating={aiGenerating}
               />
             </>
           ) : selectedMask ? (
@@ -1102,6 +1142,12 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               onAction={run}
               onImportLut={importLut}
               onLutStudio={() => setLutStudioOpen(true)}
+              voKind={voKind}
+              onVoKind={setVoKind}
+              aiKeySet={aiKeySet}
+              aiGenerating={aiGenerating}
+              onGenerateAi={(text, voiceId) => generateAiVoiceOver(text, voiceId)}
+              onOpenSettings={() => void window.recscene.settings.open('advanced')}
             />
           ) : panel === 'animations' ? (
             <AnimationPanel

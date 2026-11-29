@@ -139,6 +139,12 @@ const api = {
   analytics: {
     feature: (feature: string): Promise<void> => ipcRenderer.invoke('analytics:feature', feature) as Promise<void>
   },
+  /** Spec 292: AI voice-overs through the user's own provider key; only the text leaves the Mac. */
+  aiVoice: {
+    key: (): Promise<{ set: boolean; masked: string | null }> => ipcRenderer.invoke('aiVoice:key') as Promise<{ set: boolean; masked: string | null }>,
+    setKey: (key: string): Promise<{ set: boolean; masked: string | null }> => ipcRenderer.invoke('aiVoice:setKey', key) as Promise<{ set: boolean; masked: string | null }>,
+    generate: (text: string, voiceId: string): Promise<{ file: string; url: string; durationMs: number; voiceId: string; text: string }> => ipcRenderer.invoke('aiVoice:generate', text, voiceId) as Promise<{ file: string; url: string; durationMs: number; voiceId: string; text: string }>
+  },
   captions: {
     locales: (): Promise<string[]> => ipcRenderer.invoke('captions:locales') as Promise<string[]>,
     generate: (locale: string | null, options: { method: TranscriptMethod; model: WhisperModel; prompt: string }): Promise<Transcript> => ipcRenderer.invoke('captions:generate', locale, options) as Promise<Transcript>,

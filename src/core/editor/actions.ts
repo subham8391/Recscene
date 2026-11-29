@@ -82,6 +82,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'removeBackgroundAudio', label: 'Remove background audio', group: 'Audio' },
   { id: 'openAudioLibraryFolder', label: 'Open audio library folder', group: 'Audio' },
   { id: 'recordVoiceover', label: 'Record voiceover…', group: 'Audio' },
+  { id: 'addAiVoiceover', label: 'Add AI voiceover…', group: 'Audio' },
   { id: 'removeAllVoiceovers', label: 'Remove all voiceovers', group: 'Audio' },
   { id: 'track:voiceovers', label: 'Toggle Voiceovers track', group: 'View', shortcut: '6' },
   { id: 'generateTranscript', label: 'Generate transcript', group: 'Captions' },
