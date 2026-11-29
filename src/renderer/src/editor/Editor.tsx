@@ -36,6 +36,8 @@ import { maskLabel } from '@core/editor/masks'
 import { languageName, fillerRangesAt } from '@core/editor/captions'
 import { AnimationPanel } from './AnimationPanel'
 import { EnhancePanel } from './EnhancePanel'
+import { LutStudio } from './LutStudio'
+import { customLutFile, customLutId, isCustomLut, parseCube, type Lut3D } from '@core/editor/lut'
 import { ItemsPanel } from './ItemsPanel'
 import { Icon } from './railIcons'
 import { showsSidebar, showsTimeline, togglePreview, toggleSidebar, toggleTimeline, type LayoutState } from '@core/editor/layout'
@@ -147,6 +149,24 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [snowOn, setSnowOn] = useState(false)
   /** Spec 266: Settings › Advanced › Debug video frame info. */
   const [videoDebug, setVideoDebug] = useState(false)
+  /** Spec 287: the custom .cube in use, parsed from the bundle. */
+  const [lut, setLut] = useState<Lut3D | null>(null)
+  const [lutStudioOpen, setLutStudioOpen] = useState(false)
+  const lutId = project.config.lut
+  useEffect(() => {
+    if (!isCustomLut(lutId)) { return }
+    let cancelled = false
+    void window.recscene.project.mediaUrl(customLutFile(lutId)).then(async (url) => {
+      if (!url) throw new Error('LUT not in the project')
+      const text = await (await fetch(url)).text()
+      if (!cancelled) setLut(parseCube(text))
+    }).catch((e: unknown) => console.warn('LUT', e))
+    return () => { cancelled = true }
+  }, [lutId, opened.projectDir])
+  const activeLut = isCustomLut(lutId) ? lut : null
+  const importLut = (): void => {
+    void window.recscene.project.importLut().then((file) => { if (file) edit({ ...project, config: { ...project.config, lut: customLutId(file), lutIntensity: 1 } }) }).catch((e: unknown) => notify(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)))
+  }
   /** Face tracking: the helper's face samples for camera.mov, loaded when the toggle is on. */
   const [faces, setFaces] = useState<FaceSample[]>([])
   const wantFaces = project.config.enableFaceTracking && !!project.recording.camera
@@ -859,6 +879,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         )}
         <Stage
           faces={wantFaces ? faces : []}
+              lut={activeLut}
               ref={stage}
           project={shownProject}
           cursor={opened.cursor}
@@ -1056,6 +1077,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
                 notify(`Removed ${ranges.length} fillers and tightened ${pauses.length} pauses`)
               }}
               onAction={run}
+              onImportLut={importLut}
+              onLutStudio={() => setLutStudioOpen(true)}
             />
           ) : panel === 'animations' ? (
             <AnimationPanel
@@ -1085,6 +1108,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               customPlaying={!!layoutAt(layouts, sourceMs) && !layoutAt(layouts, sourceMs)?.isDisabled}
               onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}
               onAction={run}
+                onImportLut={importLut}
+                onLutStudio={() => setLutStudioOpen(true)}
             />
           ) : panel === 'captions' && transcriptEditing && project.transcript ? (
             <TranscriptEditor
@@ -1288,10 +1313,11 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         />
       )}
       {overlay && <CommandMenu mode={overlay} actions={withOverrides(ACTIONS, prefs.shortcutOverrides)} onRun={(id) => { setOverlay(null); run(id) }} onClose={() => setOverlay(null)} />}
+      {lutStudioOpen && <LutStudio onClose={() => setLutStudioOpen(false)} onCreate={(name, cube) => { void window.recscene.project.saveLut(name, cube).then((file) => { edit({ ...project, config: { ...project.config, lut: customLutId(file), lutIntensity: 1 } }); setLutStudioOpen(false); notify('Camera LUT preset created') }).catch((e: unknown) => notify(e instanceof Error ? e.message : String(e))) }} />}
       {snowSeason && snowOn && <Snow paused={exporting} />}
       {exporting && (
         <ExportDialog
-          input={{ project, clips, sourceDurationMs, faces: wantFaces ? faces : [], screenUrl: opened.media.screen, micUrl: opened.media.mic, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
+          input={{ project, clips, sourceDurationMs, faces: wantFaces ? faces : [], lut: activeLut, screenUrl: opened.media.screen, micUrl: opened.media.mic, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
           durationMs={durationMs}
           aspect={aspect}
           counts={{ zooms: zooms.length, masks: masks.length, layouts: layouts.length }}

@@ -46,7 +46,8 @@ export interface CameraConfig {
   /** Spec 287's camera delay (ms, −200…200): shifts the camera track against the screen. */
   cameraDelayMs: number
   /** Spec 287: the look applied to the camera (a built-in look id). */
-  lut: LookId
+  /** A built-in look id or "cube:<file>" for a .cube inside the bundle (spec 287). */
+  lut: LookId | string
   /** Spec 287: how much of the look is applied, 0–1. */
   lutIntensity: number
   /** Spec 287: sharpen 0–1, 0 is off. */

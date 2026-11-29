@@ -12,7 +12,8 @@ import { applySilence, type TimeRange } from '@core/editor/speech'
 import { recordingHiddenAt, voiceOverPlayingAt, type VoiceOver } from '@core/editor/voiceovers'
 import type { Clip } from '@core/editor/clips'
 import { cameraFilter } from '@core/editor/looks'
-import { ensureClarityFilter, ensureSharpenFilter } from './cameraLooks'
+import { ensureClarityFilter, ensureLutFilter, ensureSharpenFilter } from './cameraLooks'
+import type { Lut3D } from '@core/editor/lut'
 import { CLARITY_FILTER_ID, clarityStrength } from '@core/editor/enhance'
 import type { Project } from '@core/project'
 import { CursorLayer } from './CursorLayer'
@@ -37,6 +38,8 @@ interface Props {
   project: Project
   /** Face tracking: face samples for camera.mov; empty when the toggle is off. */
   faces: FaceSample[]
+  /** Spec 287: the custom .cube the project uses, parsed; null for built-in looks. */
+  lut: Lut3D | null
   screenUrl: string
   micUrl?: string
   /** Spec 8: the webcam track, drawn per the camera layouts (148–164). */
@@ -95,7 +98,7 @@ interface Props {
  * The preview canvas (spec 48): the output box in the project's aspect ratio
  * with the (cropped) recording contained inside. Effects arrive with their specs.
  */
-export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, faces, screenUrl, micUrl, cameraUrl, sourceMs, playing, rate, audio: gains, micMode, musicUrl, outputMs, previewMaxHeight, cursor, cursorTypes, previewQuality, motionBlur, reelMode, silenceGaps, voiceOvers, clips, voiceUrl, transportSpeed, sourceDurationMs, clipState, clickSoundUrl, backgroundImageUrl, assetsUrl, selectedMaskId, onMaskRegionPreview, onMaskRegionCommit, onSelectMask, onDuration, onBox, children }, ref) {
+export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, faces, lut, screenUrl, micUrl, cameraUrl, sourceMs, playing, rate, audio: gains, micMode, musicUrl, outputMs, previewMaxHeight, cursor, cursorTypes, previewQuality, motionBlur, reelMode, silenceGaps, voiceOvers, clips, voiceUrl, transportSpeed, sourceDurationMs, clipState, clickSoundUrl, backgroundImageUrl, assetsUrl, selectedMaskId, onMaskRegionPreview, onMaskRegionCommit, onSelectMask, onDuration, onBox, children }, ref) {
   const live = useRef({ sourceMs, playing, rate, clipState, innerWidth: 0 })
   useEffect(() => {
     live.current = { ...live.current, sourceMs, playing, rate, clipState }
@@ -373,10 +376,13 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
   const effBase = applySilence(effectiveLayout(project.config, project.layouts, sourceMs), project.config, silenceGaps, sourceMs, project.config.muteMicrophone)
   const eff = recordingHiddenAt(voiceOvers, clips, outputMs) && effBase.type !== 'only-screen' ? { ...effBase, type: 'only-screen' as const } : effBase
   // Spec 287: the look and sharpen as a filter on the camera element (the sharpen kernel lives in a shared SVG filter).
-  const camFilter = cameraFilter(project.config)
+  const camFilter = cameraFilter(project.config, !!lut)
   useEffect(() => {
     if (project.config.sharpen01 > 0.001) ensureSharpenFilter(project.config.sharpen01)
   }, [project.config.sharpen01])
+  useEffect(() => {
+    if (lut) ensureLutFilter(lut, project.config.lutIntensity)
+  }, [lut, project.config.lutIntensity])
   const region: Box = cameraUrl && camRec && eff.type === 'split'
     ? placeCamera({ frame: output, cameraFrame: camRec, type: 'split', cameraSize: eff.cameraSize, position: eff.cameraPositionPoint, config: project.config, zoomed: false, paddingRatio: project.config.backgroundPaddingRatio / 100 }).screen
     : { x: 0, y: 0, width: output.width, height: output.height }

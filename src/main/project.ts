@@ -5,6 +5,7 @@ import { Readable } from 'node:stream'
 import { basename, dirname, join, resolve } from 'node:path'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, protocol, shell } from 'electron'
 import { normaliseProject, type Project } from '@core/project'
+import { lutFileName, parseCube } from '@core/editor/lut'
 import type { OpenedProject } from '@core/projectFile'
 import { markRecent, projectNameFromDir, pruneRecent } from '@core/editor/recentProjects'
 import { markersFile, type RecordingMarker } from '@core/recordingSession'
@@ -113,7 +114,29 @@ export class ProjectService {
     ipcMain.handle('project:copyZip', () => this.copyZip())
     ipcMain.handle('project:extractRaw', () => this.extractRaw())
     ipcMain.handle('project:saveVoiceOver', (_e, wav: ArrayBuffer) => this.saveVoiceOver(wav))
+    ipcMain.handle('project:importLut', () => this.importLut())
+    ipcMain.handle('project:saveLut', (_e, name: string, cube: string) => this.saveLut(name, cube))
     ipcMain.handle('project:mediaUrl', (_e, file: string) => (this.current ? mediaUrl(this.current.projectDir, file) : null))
+  }
+
+  /** Spec 287: a .cube chosen by the user is checked and copied into the bundle as lut-<name>.cube. */
+  private async importLut(): Promise<string | null> {
+    if (!this.current) return null
+    const result = await dialog.showOpenDialog({ title: 'Choose a 3D LUT (.cube) file', properties: ['openFile'], filters: [{ name: '3D LUT', extensions: ['cube'] }] })
+    const source = result.filePaths[0]
+    if (result.canceled || !source) return null
+    const text = await readFile(source, 'utf8')
+    parseCube(text)
+    return this.saveLut(basename(source, '.cube'), text)
+  }
+
+  /** Writes a .cube into the bundle and returns its file name. */
+  private async saveLut(name: string, cube: string): Promise<string> {
+    if (!this.current) throw new Error('No project is open')
+    parseCube(cube)
+    const file = lutFileName(name)
+    await writeFile(join(this.current.projectDir, file), cube)
+    return file
   }
 
   /** The open project, for services that work on its files. */

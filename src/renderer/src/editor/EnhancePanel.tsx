@@ -2,6 +2,7 @@ import { CAMERA_LOOKS, lookById, lookFilter, sharpenLabel } from '@core/editor/l
 import { clampSilenceMs, HIDE_SILENCE_DEFAULT_MS, HIDE_SILENCE_MAX_MS, HIDE_SILENCE_MIN_MS, NO_MIC_FOR_SILENCE } from '@core/editor/speech'
 import { FILLER_LEVELS, type FillerLevel } from '@core/editor/enhance'
 import type { Project } from '@core/project'
+import { customLutName, isCustomLut } from '@core/editor/lut'
 import { Icon } from './railIcons'
 
 interface Props {
@@ -16,10 +17,13 @@ interface Props {
   onConfig: (patch: Partial<Project['config']>) => void
   onRemoveAll: () => void
   onAction: (id: string) => void
+  /** Spec 287: pick a .cube, or open the preset studio. */
+  onImportLut: () => void
+  onLutStudio: () => void
 }
 
 /** The Enhance rail section (Enhance board): clarity, loupe, looks, camera, fillers and voice-over in one place. */
-export function EnhancePanel({ config, hasCamera, hasMic, loupeZooms, fillers, voiceOverCount, onConfig, onRemoveAll, onAction }: Props): React.JSX.Element {
+export function EnhancePanel({ config, hasCamera, hasMic, loupeZooms, fillers, voiceOverCount, onConfig, onRemoveAll, onAction, onImportLut, onLutStudio }: Props): React.JSX.Element {
   const look = lookById(config.lut)
   return (
     <div className="panel-body">
@@ -48,9 +52,10 @@ export function EnhancePanel({ config, hasCamera, hasMic, loupeZooms, fillers, v
         <input type="range" min={0} max={1} step={0.01} value={config.lutIntensity} aria-label="Look intensity" disabled={!hasCamera || config.lut === 'original'} onChange={(e) => onConfig({ lutIntensity: Number(e.target.value) })} />
         <div className="hd"><span>Sharpen</span><span>{sharpenLabel(config.sharpen01)}</span></div>
         <input type="range" min={0} max={1} step={0.01} value={config.sharpen01} aria-label="Sharpen" disabled={!hasCamera} onChange={(e) => onConfig({ sharpen01: Number(e.target.value) })} />
+        {isCustomLut(config.lut) && <p className="note">Custom LUT: {customLutName(config.lut)} · <button type="button" className="link" onClick={() => onConfig({ lut: 'original' })}>Remove</button></p>}
         <div className="grid2">
-          <button type="button" className="btn btn--ghost" disabled title="Comes with the LUT studio (issue #59)">Import .cube LUT…</button>
-          <button type="button" className="btn btn--ghost" disabled title="Comes with the LUT studio (issue #59)">Open LUT studio</button>
+          <button type="button" className="btn btn--ghost" disabled={!hasCamera} onClick={onImportLut}>Import .cube LUT…</button>
+          <button type="button" className="btn btn--ghost" disabled={!hasCamera} onClick={onLutStudio}>Open LUT studio</button>
         </div>
       </section>
 

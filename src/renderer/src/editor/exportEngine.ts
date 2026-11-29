@@ -23,6 +23,7 @@ import { faceAt, followFace, trackedCrop, type FaceSample } from '@core/editor/f
 import { CLARITY_FILTER_ID, clarityStrength, DUCK_GAIN } from '@core/editor/enhance'
 import { ensureClarityFilter } from './cameraLooks'
 import { playingOutputRanges } from '@core/editor/voiceovers'
+import { applyLut, type Lut3D } from '@core/editor/lut'
 import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
 import { applySilence, type TimeRange } from '@core/editor/speech'
 import { hiddenOutputRanges, recordingHiddenAt, voiceOverSegments } from '@core/editor/voiceovers'
@@ -46,6 +47,8 @@ export interface ExportInput {
   cameraUrl?: string
   /** Face tracking: face samples for the webcam; empty when off. */
   faces?: FaceSample[]
+  /** Spec 287: the project's custom .cube, applied exactly to the camera. */
+  lut?: Lut3D | null
   /** Specs 218–219: background music, looping from the start. */
   musicUrl?: string | null
   backgroundImageUrl: string | null
@@ -280,7 +283,7 @@ export async function runExport(
   }
   let camMotion: CameraMotion | null = null
   let followed: { x: number; y: number } | null = null
-  const camFilter = cameraFilter(cfg)
+  const camFilter = cameraFilter(input.lut ? { ...cfg, lut: 'original' } : cfg)
   if (cfg.sharpen01 > 0.001) ensureSharpenFilter(cfg.sharpen01)
   const shortcuts = shortcutEvents(project.recording.keys, cfg)
   const cues = project.transcript ? buildCues(project.transcript.words, cfg.captionOneLine ? ONE_LINE : CUE_DEFAULTS) : []
@@ -560,7 +563,22 @@ export async function runExport(
           ctx.scale(-1, 1)
           ctx.translate(-b.x, 0)
         }
-        ctx.drawImage(camVideo, sxc, syc, swc, shc, b.x + (b.width - dw) / 2, b.y + (b.height - dh) / 2, dw, dh)
+        if (input.lut) {
+          // The LUT is exact: draw the camera into its own canvas, look the pixels up, then composite.
+          const tmp = new OffscreenCanvas(Math.max(1, Math.round(b.width)), Math.max(1, Math.round(b.height)))
+          const tctx = tmp.getContext('2d', { willReadFrequently: true })
+          if (tctx) {
+            tctx.filter = camFilter || 'none'
+            tctx.drawImage(camVideo, sxc, syc, swc, shc, (b.width - dw) / 2, (b.height - dh) / 2, dw, dh)
+            const img = tctx.getImageData(0, 0, tmp.width, tmp.height)
+            applyLut(img.data, input.lut, cfg.lutIntensity)
+            tctx.putImageData(img, 0, 0)
+            ctx.filter = 'none'
+            ctx.drawImage(tmp, b.x, b.y)
+          }
+        } else {
+          ctx.drawImage(camVideo, sxc, syc, swc, shc, b.x + (b.width - dw) / 2, b.y + (b.height - dh) / 2, dw, dh)
+        }
         ctx.restore()
       }
     }

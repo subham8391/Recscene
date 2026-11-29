@@ -19,6 +19,7 @@ import {
 } from '@core/editor/cameraLayout'
 import { formatTimecode } from '@core/time'
 import { CAMERA_LOOKS, lookFilter, sharpenLabel } from '@core/editor/looks'
+import { customLutName, isCustomLut } from '@core/editor/lut'
 import { clampSilenceMs, HIDE_SILENCE_DEFAULT_MS, HIDE_SILENCE_MAX_MS, HIDE_SILENCE_MIN_MS, NO_MIC_FOR_SILENCE, NO_SPEECH_FOUND } from '@core/editor/speech'
 
 const LAYOUT_TYPES: LayoutType[] = ['both', 'split', 'only-camera', 'only-screen']
@@ -62,11 +63,14 @@ interface PanelProps {
   /** True while a timeline layout covers the playhead (spec 152's warning). */
   customPlaying: boolean
   onConfig: (patch: Partial<CameraConfig>) => void
+  /** Spec 287: pick a .cube, or open the preset studio. */
+  onImportLut: () => void
+  onLutStudio: () => void
   onAction: (id: string) => void
 }
 
 /** The Camera inspector from the Camera board (specs 148–155, 160, 164, delay from 287). */
-export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, layouts, customPlaying, onConfig, onAction }: PanelProps): React.JSX.Element {
+export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, layouts, customPlaying, onConfig, onAction, onImportLut, onLutStudio }: PanelProps): React.JSX.Element {
   if (!hasCamera) {
     return (
       <div className="panel-body">
@@ -167,6 +171,11 @@ export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, 
               {l.name}
             </button>
           ))}
+        </div>
+        {isCustomLut(config.lut) && <p className="note">Custom LUT: {customLutName(config.lut)} · <button type="button" className="link" onClick={() => onConfig({ lut: 'original' })}>Remove</button></p>}
+        <div className="grid2">
+          <button type="button" className="btn btn--ghost" disabled={!hasCamera} onClick={onImportLut}>Import .cube LUT…</button>
+          <button type="button" className="btn btn--ghost" disabled={!hasCamera} onClick={onLutStudio}>Open LUT studio</button>
         </div>
         {config.lut !== 'original' && (
           <>
