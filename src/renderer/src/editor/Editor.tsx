@@ -122,6 +122,9 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [view, setView] = useState<TimelineView>(() => initialView(opened.project.recording.durationMs))
   const [visible, setVisible] = useState<TrackVisibility>({ zooms: true, layouts: !!opened.media.camera, masks: opened.project.masks.length > 0, shortcuts: opened.project.recording.keys.length > 0, captions: opened.project.transcript !== null, voiceovers: opened.project.voiceOvers.length > 0 })
   const [generating, setGenerating] = useState(false)
+  /** Spec 205: model download and Whisper progress while generating. */
+  const [transcriptProgress, setTranscriptProgress] = useState<{ task: string; value: number } | null>(null)
+  useEffect(() => window.recscene.captions.onProgress((p) => setTranscriptProgress(p.task ? p : null)), [])
   const [presetsOpen, setPresetsOpen] = useState(false)
   const [transcriptEditing, setTranscriptEditing] = useState(false)
   const [wordSelection, setWordSelection] = useState<[number, number] | null>(null)
@@ -382,14 +385,14 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     setGenerating(true)
     notify(GENERATING_TOAST)
     void window.recscene.captions
-      .generate(project.config.transcriptLanguage === 'auto' ? null : project.config.transcriptLanguage)
+      .generate(project.config.transcriptLanguage === 'auto' ? null : project.config.transcriptLanguage, { method: project.config.transcriptMethod, model: project.config.whisperModel, prompt: project.config.whisperPrompt })
       .then((t) => {
         edit({ ...project, transcript: { ...t, words: detectFillers(t.words, t.language) }, config: { ...project.config, showTranscript: true } })
         setVisible((v) => ({ ...v, captions: true }))
         notify(t.words.length > 0 ? 'Transcript generated' : 'Transcript generated, but no speech was recognised')
       })
       .catch((err: unknown) => notify(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') : String(err)))
-      .finally(() => setGenerating(false))
+      .finally(() => { setGenerating(false); setTranscriptProgress(null) })
   }
   const selectedWords = project.transcript && wordSelection ? project.transcript.words.slice(Math.min(...wordSelection), Math.max(...wordSelection) + 1) : []
   const exportTranscript = (format: SubtitleFormat): void => {
@@ -1181,6 +1184,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               cueCount={cues.length}
               hasMic={!!opened.media.mic}
               generating={generating}
+              progress={transcriptProgress}
               onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}
               onAction={run}
             />

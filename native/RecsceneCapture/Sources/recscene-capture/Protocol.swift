@@ -111,6 +111,8 @@ enum Command {
     case encode(pipe: String, width: Int, height: Int, fps: Int, codec: String, output: String)
     /// Spec 206: transcribes an audio file on device; `locale` like "en-US" or nil.
     case transcribe(path: String, locale: String?)
+    /// Spec 205: transcribes with a downloaded whisper.cpp ggml model; `language` is a Whisper code like "en" or nil for auto.
+    case transcribeWhisper(path: String, model: String, language: String?, prompt: String?)
     /// The locales the speech model supports.
     case speechLocales
     /// Face tracking: the largest face per sample at 5 fps.
@@ -151,6 +153,10 @@ enum Command {
             struct T: Decodable { let path: String; let locale: String? }
             let t = try decoder.decode(T.self, from: data)
             return .transcribe(path: t.path, locale: t.locale)
+        case "transcribe-whisper":
+            struct W: Decodable { let path: String; let model: String; let language: String?; let prompt: String? }
+            let w = try decoder.decode(W.self, from: data)
+            return .transcribeWhisper(path: w.path, model: w.model, language: w.language, prompt: w.prompt)
         case "speechLocales": return .speechLocales
         case "faces":
             struct F: Decodable { let path: String }
@@ -274,6 +280,8 @@ enum OutEvent: Encodable {
     case speechLocales([String])
     case faces([Faces.Sample])
     case matted(output: String, frames: Int)
+    /// A long command's progress, 0–1; sent between a command and its answer like a warning.
+    case progress(task: String, value: Double)
     case warning(message: String)
     case error(code: String, message: String)
 
@@ -282,7 +290,7 @@ enum OutEvent: Encodable {
         case durationMs, files, micOffsetMs, frames, message, code, timeMs, kind, hasAudio, output, converted
         case camera, cameras, cameraWidth, cameraHeight, devices
         case language, words, locales
-        case apps, systemAudio, samples
+        case apps, systemAudio, samples, task, value
     }
 
     func encode(to encoder: Encoder) throws {
@@ -347,6 +355,8 @@ enum OutEvent: Encodable {
             try c.encode("faces", forKey: .event); try c.encode(samples, forKey: .samples)
         case let .matted(output, frames):
             try c.encode("matted", forKey: .event); try c.encode(output, forKey: .output); try c.encode(frames, forKey: .frames)
+        case let .progress(task, value):
+            try c.encode("progress", forKey: .event); try c.encode(task, forKey: .task); try c.encode(value, forKey: .value)
         case .warning(let message):
             try c.encode("warning", forKey: .event); try c.encode(message, forKey: .message)
         case let .error(code, message):

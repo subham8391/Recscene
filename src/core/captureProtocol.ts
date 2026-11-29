@@ -95,6 +95,8 @@ export type HelperCommand =
   /** Reads raw BGRA frames from a named pipe and writes them as a QuickTime movie (ProRes export). */
   | { cmd: 'encode'; pipe: string; width: number; height: number; fps: number; codec: 'prores422hq'; output: string }
   | { cmd: 'transcribe'; path: string; locale: string | null }
+  /** Spec 205: whisper.cpp with a downloaded ggml model; `language` is a Whisper code or null for auto. */
+  | { cmd: 'transcribe-whisper'; path: string; model: string; language: string | null; prompt: string | null }
   /** Face tracking: find the largest face in a video at 5 fps. */
   | { cmd: 'faces'; path: string }
   /** Spec 285: a person matte of a video, written as a grey movie with the same timing. */
@@ -136,13 +138,15 @@ export type HelperEvent =
   | { event: 'muxed'; output: string; durationMs: number }
   | { event: 'encoded'; output: string; durationMs: number; frames: number }
   | { event: 'transcribed'; language: string; words: { text: string; startMs: number; endMs: number }[] }
+  /** A long command's progress (0–1), sent before its answer like a warning. */
+  | { event: 'progress'; task: string; value: number }
   | { event: 'faces'; samples: { timeMs: number; x: number; y: number; width: number; height: number }[] }
   | { event: 'matted'; output: string; frames: number }
   | { event: 'speechLocales'; locales: string[] }
   | { event: 'warning'; message: string }
   | { event: 'error'; code: string; message: string }
 
-const EVENT_NAMES = new Set(['pong', 'permissions', 'targets', 'cameras', 'devices', 'started', 'stopped', 'paused', 'resumed', 'marked', 'cancelled', 'probed', 'imported', 'muxed', 'encoded', 'transcribed', 'faces', 'matted', 'speechLocales', 'warning', 'error'])
+const EVENT_NAMES = new Set(['pong', 'permissions', 'targets', 'cameras', 'devices', 'started', 'stopped', 'paused', 'resumed', 'marked', 'cancelled', 'probed', 'imported', 'muxed', 'encoded', 'transcribed', 'faces', 'matted', 'speechLocales', 'progress', 'warning', 'error'])
 
 /** Parses one stdout line. Returns null for blank lines and anything that is not a helper event. */
 export function parseHelperLine(line: string): HelperEvent | null {

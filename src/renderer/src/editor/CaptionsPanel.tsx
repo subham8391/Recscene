@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { agoLabel } from '@core/time'
-import { CAPTION_SIZE_MAX, CAPTION_SIZE_MIN, CAPTION_SIZE_PRESETS, EDIT_EMPTY, EDIT_HINT, ENGINE_NOTE, fillerRanges, languageName, longPauses, NO_MIC, wordIsCut, type CaptionConfig, type Transcript, type TranscriptWord } from '@core/editor/captions'
+import { CAPTION_SIZE_MAX, CAPTION_SIZE_MIN, CAPTION_SIZE_PRESETS, downloadLabel, EDIT_EMPTY, EDIT_HINT, ENGINE_NOTE, fillerRanges, languageName, longPauses, NO_MIC, PROMPT_HELP, WHISPER_LANGUAGES, WHISPER_MODELS, WHISPER_NOTE, wordIsCut, type CaptionConfig, type Transcript, type TranscriptWord, type WhisperModel } from '@core/editor/captions'
 import type { Clip } from '@core/editor/clips'
 import { formatTimecode } from '@core/time'
 
@@ -10,35 +10,69 @@ interface PanelProps {
   cueCount: number
   hasMic: boolean
   generating: boolean
+  /** Spec 205: the download or transcription under way. */
+  progress: { task: string; value: number } | null
   onConfig: (patch: Partial<CaptionConfig>) => void
   onAction: (id: string) => void
 }
 
 /** The Captions inspector from the Captions board (specs 205–212). */
-export function CaptionsPanel({ config, transcript, hasMic, generating, onConfig, onAction }: PanelProps): React.JSX.Element {
+export function CaptionsPanel({ config, transcript, hasMic, generating, progress, onConfig, onAction }: PanelProps): React.JSX.Element {
   const [locales, setLocales] = useState<string[]>([])
+  const [models, setModels] = useState<Partial<Record<WhisperModel, boolean>>>({})
   useEffect(() => {
     void window.recscene.captions.locales().then(setLocales)
-  }, [])
+    void window.recscene.captions.models().then(setModels)
+  }, [generating])
+  const whisper = config.transcriptMethod === 'whisper'
   const wordCount = transcript ? transcript.words.filter((w) => !w.hidden).length : 0
   return (
     <div className="panel-body">
       <section className="sec">
         <h3>Transcript</h3>
-        <div className="seg" role="group" aria-label="Engine">
-          <button type="button" aria-pressed disabled>Apple Speech</button>
-          <button type="button" aria-pressed={false} disabled title="Whisper models are not bundled">Local Whisper</button>
+        <div className="seg" role="group" aria-label="Transcript method">
+          <button type="button" aria-pressed={whisper} onClick={() => onConfig({ transcriptMethod: 'whisper' })}>Local Whisper</button>
+          <button type="button" aria-pressed={!whisper} onClick={() => onConfig({ transcriptMethod: 'system' })}>Apple Speech</button>
         </div>
-        <p className="note">{ENGINE_NOTE}</p>
+        <p className="note">{whisper ? WHISPER_NOTE : ENGINE_NOTE}</p>
+        {whisper && (
+          <>
+            <h3>AI model</h3>
+            <div className="modes" role="radiogroup" aria-label="Whisper model">
+              {WHISPER_MODELS.map((m) => (
+                <button key={m.id} type="button" role="radio" aria-checked={config.whisperModel === m.id} className={`mode${config.whisperModel === m.id ? ' mode--on' : ''}`} onClick={() => onConfig({ whisperModel: m.id })}>
+                  <b>{m.name}</b><small>{downloadLabel(m, !!models[m.id])} {m.sub}</small>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
         <label className="field--stack field--stack--wide"><span>Spoken language</span>
-          <select className="input" value={config.transcriptLanguage} onChange={(e) => onConfig({ transcriptLanguage: e.target.value })}>
-            <option value="auto">Auto (system language)</option>
-            {locales.filter((l) => !/^[a-z]{2,3}$/.test(languageName(l))).map((l) => <option key={l} value={l}>{languageName(l)} ({l.replace('_', '-')})</option>)}
-          </select>
+          {whisper ? (
+            <select className="input" value={config.transcriptLanguage} onChange={(e) => onConfig({ transcriptLanguage: e.target.value })}>
+              <option value="auto">Auto (detected)</option>
+              {WHISPER_LANGUAGES.map((l) => <option key={l.code} value={l.code}>{l.name}</option>)}
+            </select>
+          ) : (
+            <select className="input" value={config.transcriptLanguage} onChange={(e) => onConfig({ transcriptLanguage: e.target.value })}>
+              <option value="auto">Auto (system language)</option>
+              {locales.filter((l) => !/^[a-z]{2,3}$/.test(languageName(l))).map((l) => <option key={l} value={l}>{languageName(l)} ({l.replace('_', '-')})</option>)}
+            </select>
+          )}
         </label>
+        {whisper && (
+          <label className="field--stack field--stack--wide"><span>Prompt</span>
+            <textarea className="input input--area" rows={2} value={config.whisperPrompt} placeholder="Names and terms the model should know" onChange={(e) => onConfig({ whisperPrompt: e.target.value })} />
+            <small className="muted">{PROMPT_HELP}</small>
+          </label>
+        )}
         {!hasMic && <p className="note">{NO_MIC}. Captions need a microphone track.</p>}
         {generating ? (
-          <div className="card"><b>Transcribing on device…</b><small>Nothing leaves this Mac. You can keep editing meanwhile.</small></div>
+          <div className="card">
+            <b>{progress?.task ? `${progress.task}… ${Math.round(progress.value * 100)}%` : 'Transcribing on device…'}</b>
+            {progress?.task && <progress className="bar" max={1} value={progress.value} aria-label={progress.task} />}
+            <small>Nothing leaves this Mac. You can keep editing meanwhile.</small>
+          </div>
         ) : transcript ? (
           <>
             <div className="grid2">

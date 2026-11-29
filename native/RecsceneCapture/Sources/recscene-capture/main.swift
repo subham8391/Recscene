@@ -54,6 +54,9 @@ func handle(_ command: Command) async {
         case let .transcribe(path, locale):
             let r = try await Transcribe.run(path: path, locale: locale)
             output.send(.transcribed(language: r.language, words: r.words))
+        case let .transcribeWhisper(path, model, language, prompt):
+            let r = try await Whisper.run(path: path, model: model, language: language, prompt: prompt) { output.send(.progress(task: "transcribing", value: $0)) }
+            output.send(.transcribed(language: r.language, words: r.words))
         case .speechLocales:
             output.send(.speechLocales(await Transcribe.supportedLocales()))
         case .faces(let path):
