@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { CAMERA_LOOKS, lookById, lookFilter, sharpenLabel } from '@core/editor/looks'
 import { clampSilenceMs, HIDE_SILENCE_DEFAULT_MS, HIDE_SILENCE_MAX_MS, HIDE_SILENCE_MIN_MS, NO_MIC_FOR_SILENCE } from '@core/editor/speech'
 import { FILLER_LEVELS, type FillerLevel } from '@core/editor/enhance'
 import type { Project } from '@core/project'
 import { customLutName, isCustomLut } from '@core/editor/lut'
+import { AI_CLONE_UNAVAILABLE, AI_NO_KEY, AI_NOTE, AI_PLACEHOLDER, AI_TEXT_MAX, AI_VOICES, generateLabel, trimAiText } from '@core/editor/aiVoice'
 import { Icon } from './railIcons'
 
 interface Props {
@@ -20,10 +22,19 @@ interface Props {
   /** Spec 287: pick a .cube, or open the preset studio. */
   onImportLut: () => void
   onLutStudio: () => void
+  /** Spec 292: the Voiceover card's kind, the key state and the generate call. */
+  voKind: 'record' | 'ai'
+  onVoKind: (kind: 'record' | 'ai') => void
+  aiKeySet: boolean
+  aiGenerating: boolean
+  onGenerateAi: (text: string, voiceId: string) => void
+  onOpenSettings: () => void
 }
 
 /** The Enhance rail section (Enhance board): clarity, loupe, looks, camera, fillers and voice-over in one place. */
-export function EnhancePanel({ config, hasCamera, hasMic, loupeZooms, fillers, voiceOverCount, onConfig, onRemoveAll, onAction, onImportLut, onLutStudio }: Props): React.JSX.Element {
+export function EnhancePanel({ config, hasCamera, hasMic, loupeZooms, fillers, voiceOverCount, onConfig, onRemoveAll, onAction, onImportLut, onLutStudio, voKind, onVoKind, aiKeySet, aiGenerating, onGenerateAi, onOpenSettings }: Props): React.JSX.Element {
+  const [aiText, setAiText] = useState('')
+  const [aiVoiceId, setAiVoiceId] = useState<string>(AI_VOICES[0]!.id)
   const look = lookById(config.lut)
   return (
     <div className="panel-body">
@@ -91,11 +102,34 @@ export function EnhancePanel({ config, hasCamera, hasMic, loupeZooms, fillers, v
 
       <section className="sec">
         <div className="hd"><h3>Voiceover</h3><span>{voiceOverCount ? `${voiceOverCount} on the track` : 'None yet'}</span></div>
-        <div className="grid2">
-          <button type="button" className="btn btn--ghost" onClick={() => onAction('recordVoiceover')}><Icon name="audio" size={14} />Record voiceover</button>
-          <button type="button" className="btn btn--ghost" disabled title="AI voice-overs wait on a provider decision (issue #64)">AI voiceover…</button>
+        <div className="seg" role="group" aria-label="Voiceover kind">
+          <button type="button" aria-pressed={voKind === 'record'} onClick={() => onVoKind('record')}>Record</button>
+          <button type="button" aria-pressed={voKind === 'ai'} onClick={() => onVoKind('ai')}>AI</button>
         </div>
-        <p className="note">Records your microphone from the playhead while the video plays muted. The clip lands on the Voiceovers track.</p>
+        {voKind === 'ai' ? (
+          <section className="card card--ai">
+            <label className="field--stack"><span>Voice</span>
+              <select className="input" value={aiVoiceId} onChange={(e) => { if (e.target.value === 'clone') return; setAiVoiceId(e.target.value) }}>
+                {AI_VOICES.map((v) => <option key={v.id} value={v.id}>{v.name} · {v.sub}</option>)}
+                <option value="clone" disabled title={AI_CLONE_UNAVAILABLE}>Clone my voice…</option>
+              </select>
+            </label>
+            <textarea className="input input--area" rows={3} maxLength={AI_TEXT_MAX} placeholder={aiKeySet ? AI_PLACEHOLDER : AI_NO_KEY} value={aiText} disabled={!aiKeySet} onChange={(e) => setAiText(e.target.value)} />
+            <div className="row--ai">
+              {aiKeySet ? (
+                <button type="button" className="btn btn--accent" disabled={aiGenerating || trimAiText(aiText).length === 0} onClick={() => onGenerateAi(aiText, aiVoiceId)}>{aiGenerating ? 'Generating…' : generateLabel(aiText)}</button>
+              ) : (
+                <button type="button" className="btn btn--accent" onClick={onOpenSettings}>Open Settings</button>
+              )}
+              <small className="muted">{AI_NOTE}</small>
+            </div>
+          </section>
+        ) : (
+          <section className="card">
+            <small className="muted">Records your microphone from the playhead while the video plays muted. The clip lands on the Voiceovers track.</small>
+            <button type="button" className="btn btn--ghost" onClick={() => onAction('recordVoiceover')}><Icon name="audio" size={14} />Record voiceover</button>
+          </section>
+        )}
         <section className="card">
           <label className="toggle"><span><b>Podcast audio mode</b><small>Beta. Multi-band compression and de-esser tuned for voice.</small></span><input type="checkbox" disabled={!hasMic} checked={config.microphoneMode === 'podcast'} onChange={(e) => onConfig({ microphoneMode: e.target.checked ? 'podcast' : 'off' })} /></label>
           <label className="toggle"><span><b>Duck original audio under voiceover</b><small>Lowers mic and system audio by 70% while a voiceover plays.</small></span><input type="checkbox" checked={config.duckUnderVoiceOver} onChange={(e) => onConfig({ duckUnderVoiceOver: e.target.checked })} /></label>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { analyticsSub } from '@core/analytics'
+import { AI_KEY_SUB } from '@core/editor/aiVoice'
 import { ACTIONS, formatShortcut } from '@core/editor/actions'
 import { acceleratorFromEvent, EDITOR_SHORTCUT_IDS, effectiveGlobalShortcut, GLOBAL_SHORTCUTS, isValidEmail, RESET_CONFIRM, SETTINGS_TABS, shortcutConflict, TAB_LABELS, withOverrides, type AppSettings, type SettingsTab } from '@core/settings'
 import { AccountTab } from './AccountTab'
@@ -34,6 +35,15 @@ export function Settings(): React.JSX.Element {
   const [tab, setTab] = useState<SettingsTab>('general')
   const [capturing, setCapturing] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  /** Spec 292: the AI voice-over key lives in the encrypted secrets file, not in the settings model. */
+  const [aiKey, setAiKey] = useState('')
+  const [aiKeyState, setAiKeyState] = useState<{ set: boolean; masked: string | null }>({ set: false, masked: null })
+  useEffect(() => {
+    void window.recscene.aiVoice.key().then(setAiKeyState)
+  }, [])
+  const saveAiKey = (): void => {
+    void window.recscene.aiVoice.setKey(aiKey).then((state) => { setAiKeyState(state); setAiKey(''); setNote(state.set ? 'API key saved' : 'API key removed') }).catch((e: unknown) => setNote(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)))
+  }
   const [presets, setPresets] = useState<{ id: string; name: string }[]>([])
 
   const reload = (): void => {
@@ -182,6 +192,10 @@ export function Settings(): React.JSX.Element {
           <>
             <Row label="Diagnostic email" sub="For contact purposes with the support team.">
               <input className={`input${isValidEmail(s.diagnosticEmail) ? '' : ' input--bad'}`} type="email" placeholder="you@example.com" value={s.diagnosticEmail} onChange={(e) => setSnap({ ...snap, diagnosticEmail: e.target.value })} onBlur={(e) => { if (isValidEmail(e.target.value)) set({ diagnosticEmail: e.target.value }); else setNote('Invalid email address') }} />
+            </Row>
+            <Row label="AI voice-over API key" sub={`${AI_KEY_SUB}${aiKeyState.set ? ` Saved: ${aiKeyState.masked}.` : ''}`}>
+              <input className="input" type="password" autoComplete="off" placeholder={aiKeyState.set ? 'Paste a new key to replace it' : 'sk-…'} value={aiKey} onChange={(e) => setAiKey(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') saveAiKey() }} />
+              <button type="button" className="sel" disabled={!aiKey && !aiKeyState.set} onClick={saveAiKey}>{aiKey || !aiKeyState.set ? 'Save' : 'Remove'}</button>
             </Row>
             <Row label="Share diagnostics info" sub="App version, macOS, Mac model, camera and mic names, permissions. Copied to the clipboard."><button type="button" className="sel" onClick={() => void window.recscene.settings.copyDiagnostics().then(() => setNote('Diagnostics information copied to the clipboard'))}>Copy report</button></Row>
             <Row label="Log level" sub="What the app writes to ~/Library/Logs/Recscene/recscene.log (5 MB, two backups)."><Seg value={s.logLevel} options={[{ v: 0, l: 'Errors' }, { v: 1, l: 'Warnings' }, { v: 2, l: 'Info' }, { v: 3, l: 'Debug' }]} onChange={(v) => set({ logLevel: v })} /></Row>

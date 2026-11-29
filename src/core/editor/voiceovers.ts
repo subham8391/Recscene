@@ -1,7 +1,8 @@
 /**
  * Recorded voice-overs (specs 221, 292): narration recorded in the editor,
- * placed at the playhead, mixed with the other tracks. The AI kind is not
- * built; the model keeps the competitor's shape so it can be added later.
+ * placed at the playhead, mixed with the other tracks. An AI voice-over
+ * (spec 292, built 2026-11-29) is the same item with `ai` set: the file was
+ * generated from text by a provider voice instead of recorded.
  *
  * A voice-over file is in source time: the recorder plays the clip so that
  * the source advances at real time, so file ms == source ms from the start.
@@ -27,6 +28,8 @@ export interface VoiceOver {
   /** Mute the microphone and hide the camera while it plays. */
   hideRecording: boolean
   isDisabled: boolean
+  /** Spec 292: an AI voice-over's source, so the text can be edited and regenerated. */
+  ai?: { voiceId: string; text: string }
 }
 
 export const VOICEOVER_PRESENT = 'Voiceover already present at current playback time'
@@ -174,7 +177,7 @@ export function playingOutputRanges(list: readonly VoiceOver[], clips: readonly 
 }
 
 /** Source time of the frame a voice-over's output position maps to, for the track. */
-export const voiceOverLabel = (v: VoiceOver, index: number): string => `Voiceover ${index + 1}`
+export const voiceOverLabel = (v: VoiceOver, index: number): string => (v.ai ? `AI · ${v.ai.voiceId.charAt(0).toUpperCase()}${v.ai.voiceId.slice(1)}` : `Voiceover ${index + 1}`)
 
 /** Keeps a recording in bounds: trims a voice-over to the limit it may reach. */
 export function clampDuration(startMs: number, durationMs: number, limitMs: number): number {
