@@ -103,6 +103,10 @@ const api = {
     importBackgroundImage: (source: File | ArrayBuffer): Promise<{ file: string; url: string }> =>
       ipcRenderer.invoke('project:importBackgroundImage', source instanceof ArrayBuffer ? source : webUtils.getPathForFile(source)) as Promise<{ file: string; url: string }>,
     mediaUrl: (file: string): Promise<string | null> => ipcRenderer.invoke('project:mediaUrl', file) as Promise<string | null>,
+    /** Spec 287: pick a .cube and copy it into the bundle; the file name, or null when cancelled. */
+    importLut: (): Promise<string | null> => ipcRenderer.invoke('project:importLut') as Promise<string | null>,
+    /** Spec 287: write a studio preset into the bundle; the file name. */
+    saveLut: (name: string, cube: string): Promise<string> => ipcRenderer.invoke('project:saveLut', name, cube) as Promise<string>,
     /** Spec 221: writes a recorded voice-over into the bundle. */
     saveVoiceOver: (wav: ArrayBuffer): Promise<{ file: string; url: string }> => ipcRenderer.invoke('project:saveVoiceOver', wav) as Promise<{ file: string; url: string }>
   },

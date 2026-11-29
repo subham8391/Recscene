@@ -3097,3 +3097,21 @@ select.input:focus-visible {
   margin-left: 6px;
   vertical-align: 2px;
 }
+
+/* Spec 287: the colour preset studio */
+.lutstudio {
+  width: 380px;
+  padding: 16px;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lutstudio__swatch {
+  width: 100%;
+  height: 56px;
+  border-radius: 8px;
+}

@@ -88,15 +88,17 @@ export function sharpenKernel(amount: number): string {
 /** Id of the shared SVG filter element that holds the sharpen kernel. */
 export const SHARPEN_FILTER_ID = 'recscene-camera-sharpen'
 
+export const LUT_FILTER_ID = 'recscene-lut'
+
 export interface LookConfig {
-  lut: LookId
+  lut: LookId | string
   lutIntensity: number
   sharpen01: number
 }
 
-/** The whole camera filter: look first, then sharpen through the shared SVG filter. */
-export function cameraFilter(c: LookConfig): string {
-  const parts = [lookFilter(c.lut, c.lutIntensity)]
+/** The whole camera filter: look (or the loaded custom LUT's curves) first, then sharpen through the shared SVG filter. */
+export function cameraFilter(c: LookConfig, customLutLoaded = false): string {
+  const parts = [c.lut.startsWith('cube:') ? (customLutLoaded ? `url(#${LUT_FILTER_ID})` : '') : lookFilter(c.lut, c.lutIntensity)]
   if (c.sharpen01 > 0.001) parts.push(`url(#${SHARPEN_FILTER_ID})`)
   return parts.filter(Boolean).join(' ')
 }

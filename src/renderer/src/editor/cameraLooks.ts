@@ -1,4 +1,5 @@
-import { SHARPEN_FILTER_ID, sharpenKernel } from '@core/editor/looks'
+import { LUT_FILTER_ID, SHARPEN_FILTER_ID, sharpenKernel } from '@core/editor/looks'
+import { lutCurves, tableValues, type Lut3D } from '@core/editor/lut'
 import { CLARITY_FILTER_ID, clarityKernel } from '@core/editor/enhance'
 
 /**
@@ -45,4 +46,24 @@ export function ensureClarityFilter(strength: number): void {
   const kernel = clarityKernel(strength)
   const m = svg.querySelector('feConvolveMatrix')
   if (m && m.getAttribute('kernelMatrix') !== kernel) m.setAttribute('kernelMatrix', kernel)
+}
+
+/** Spec 287: a custom .cube in the preview is per-channel tone curves (feComponentTransfer) sampled along grey. */
+export function ensureLutFilter(lut: Lut3D | null, intensity: number): void {
+  const id = LUT_FILTER_ID
+  let svg: Element | null = document.getElementById(`${id}-svg`)
+  if (!svg) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+    el.id = `${id}-svg`
+    el.setAttribute('aria-hidden', 'true')
+    el.setAttribute('width', '0')
+    el.setAttribute('height', '0')
+    el.style.position = 'absolute'
+    el.innerHTML = `<filter id="${id}" color-interpolation-filters="sRGB"><feComponentTransfer><feFuncR type="table" tableValues="0 1" /><feFuncG type="table" tableValues="0 1" /><feFuncB type="table" tableValues="0 1" /></feComponentTransfer></filter>`
+    document.body.appendChild(el)
+    svg = el
+  }
+  const curves = lut ? lutCurves(lut, intensity) : { r: [0, 1], g: [0, 1], b: [0, 1] }
+  const set = (sel: string, values: number[]): void => { const n = svg!.querySelector(sel); const v = tableValues(values); if (n && n.getAttribute('tableValues') !== v) n.setAttribute('tableValues', v) }
+  set('feFuncR', curves.r); set('feFuncG', curves.g); set('feFuncB', curves.b)
 }
