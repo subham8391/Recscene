@@ -11,7 +11,7 @@ final class Session {
     private let clock = SessionClock()
 
     init(options: StartOptions) async throws {
-        let resolved = try await Targets.resolve(options.target, excludingProcessIds: options.excludeProcessIds)
+        let resolved = try await Targets.resolve(options.target, excludingProcessIds: options.excludeProcessIds, audioBundleIds: options.systemAudio ? options.audioBundleIds : [])
         outputDir = URL(fileURLWithPath: options.outputDir, isDirectory: true)
         try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         let screenURL = outputDir.appendingPathComponent("screen.mov")
@@ -111,6 +111,7 @@ final class Session {
             micOffsetMs: micOffsetMs,
             frames: recorder.frames,
             cameraWidth: cameraMs == nil ? nil : camera?.width,
-            cameraHeight: cameraMs == nil ? nil : camera?.height)
+            cameraHeight: cameraMs == nil ? nil : camera?.height,
+            systemAudio: recorder.recordsSystemAudio)
     }
 }

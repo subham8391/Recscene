@@ -204,6 +204,7 @@ export class RecordingService extends EventEmitter {
       screen: { width: current.width, height: current.height, file: basename(stopped.files.screen) },
       ...(stopped.files.mic ? { mic: { file: basename(stopped.files.mic) } } : {}),
       ...(camera ? { camera } : {}),
+      systemAudio: stopped.systemAudio ?? current.options.systemAudio ?? false,
       events,
       flags: current.session.flags
     })

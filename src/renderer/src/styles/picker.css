@@ -975,3 +975,13 @@ html[data-route='campreview'] body {
   font-size: 11px;
   text-align: center;
 }
+
+/* Spec 18: the system-audio menu's app list */
+.menu__apps {
+  max-height: 180px;
+  overflow: auto;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  margin: 4px 0;
+  padding: 4px 0;
+}

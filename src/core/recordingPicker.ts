@@ -2,7 +2,7 @@
  * Pure logic behind the recording picker (specs 1–5, 13, 17, 21, 31, 39).
  * Rectangles are in display points with a top-left origin, matching the helper.
  */
-import type { CameraInfo, Permissions, WindowTarget } from './captureProtocol'
+import type { AppTarget, CameraInfo, Permissions, WindowTarget } from './captureProtocol'
 
 export type SourceKind = 'display' | 'window' | 'area' | 'device'
 
@@ -31,7 +31,7 @@ export const COUNTDOWN_OPTIONS: readonly (number | null)[] = [null, 3000, 5000, 
 /** Spec 3: the smaller of the two minimums the bundle mentions. */
 export const MIN_AREA_SIZE = 150
 
-export type SystemAudioMode = 'all' | 'none'
+export type SystemAudioMode = 'all' | 'none' | 'apps'
 
 export interface PickerPrefs {
   source: SourceKind
@@ -39,6 +39,8 @@ export interface PickerPrefs {
   recordingAreaCropPresets: Size[]
   recordMicrophone: boolean
   systemAudio: SystemAudioMode
+  /** Spec 18: bundle ids recorded when systemAudio is 'apps'. */
+  systemAudioApps: string[]
   recordingAreaCover: boolean
   lastArea: Rect | null
   /** Spec 27: whether the speaker notes window is shown while recording. */
@@ -73,6 +75,7 @@ export const defaultPickerPrefs: PickerPrefs = {
   recordingAreaCropPresets: [],
   recordMicrophone: true,
   systemAudio: 'all',
+  systemAudioApps: [],
   recordingAreaCover: true,
   lastArea: null,
   showSpeakerNotes: false,
@@ -102,7 +105,8 @@ export function pickerPrefsFrom(raw: unknown): PickerPrefs {
     recordingCountdownDuration: COUNTDOWN_OPTIONS.includes(countdown as number | null) ? (countdown as number | null) : null,
     recordingAreaCropPresets: Array.isArray(r.recordingAreaCropPresets) ? r.recordingAreaCropPresets.filter(isSize).map(({ width, height }) => ({ width, height })) : [],
     recordMicrophone: typeof r.recordMicrophone === 'boolean' ? r.recordMicrophone : defaultPickerPrefs.recordMicrophone,
-    systemAudio: r.systemAudio === 'none' ? 'none' : 'all',
+    systemAudio: r.systemAudio === 'none' ? 'none' : r.systemAudio === 'apps' ? 'apps' : 'all',
+    systemAudioApps: Array.isArray(r.systemAudioApps) ? r.systemAudioApps.filter((id): id is string => typeof id === 'string' && id.length > 0) : [],
     recordingAreaCover: typeof r.recordingAreaCover === 'boolean' ? r.recordingAreaCover : true,
     lastArea: isRect(r.lastArea) ? { x: r.lastArea.x, y: r.lastArea.y, width: r.lastArea.width, height: r.lastArea.height } : null,
     showSpeakerNotes: r.showSpeakerNotes === true,
@@ -256,6 +260,8 @@ export interface PickerState {
   freeSpaceBytes: number
   /** Spec 8: webcams the helper can record. */
   cameras: CameraInfo[]
+  /** Spec 18: running apps for the system-audio menu. */
+  apps: AppTarget[]
 }
 
 /** What the picker sends back when Record is pressed. */
@@ -266,10 +272,33 @@ export interface RecordRequest {
   area?: Rect
   mic: boolean
   systemAudio: boolean
+  /** Spec 18: only these apps' audio; empty means all. */
+  audioBundleIds: string[]
   micAutoGain: boolean
   micEnhance: boolean
   /** Spec 8: the camera id to record, or null for none. */
   camera: string | null
   /** Spec 10. */
   cameraMaxHeight: WebcamHeight
+}
+
+/** Spec 18: the apps whose audio a recording would keep, in the order the menu lists them. */
+export function selectedAudioApps(prefs: Pick<PickerPrefs, 'systemAudio' | 'systemAudioApps'>, apps: readonly AppTarget[]): AppTarget[] {
+  if (prefs.systemAudio !== 'apps') return []
+  return apps.filter((a) => prefs.systemAudioApps.includes(a.bundleId))
+}
+
+/** The system-audio card's second line and the status word. */
+export function systemAudioLabel(prefs: Pick<PickerPrefs, 'systemAudio' | 'systemAudioApps'>, apps: readonly AppTarget[]): string {
+  if (prefs.systemAudio === 'none') return "Don't record"
+  if (prefs.systemAudio === 'all') return 'All apps'
+  const chosen = selectedAudioApps(prefs, apps)
+  if (chosen.length === 0) return 'No app chosen'
+  if (chosen.length === 1) return chosen[0]!.name
+  return `${chosen.length} apps`
+}
+
+/** The bundle ids to send with a Record request: none for every app, and none when the mode is off. */
+export function audioBundleIdsFor(prefs: Pick<PickerPrefs, 'systemAudio' | 'systemAudioApps'>, apps: readonly AppTarget[]): string[] {
+  return selectedAudioApps(prefs, apps).map((a) => a.bundleId)
 }

@@ -37,7 +37,12 @@ enum Targets {
                     x: w.frame.origin.x, y: w.frame.origin.y,
                     width: w.frame.width, height: w.frame.height)
             }
-        return .targets(displays: displays, windows: windows)
+        let me = ProcessInfo.processInfo.processIdentifier
+        let apps = content.applications
+            .filter { $0.processID != me && !$0.applicationName.isEmpty && !$0.bundleIdentifier.isEmpty }
+            .map { AppInfo(pid: $0.processID, name: $0.applicationName, bundleId: $0.bundleIdentifier) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return .targets(displays: displays, windows: windows, apps: apps)
     }
 
     struct Resolved {
@@ -45,11 +50,27 @@ enum Targets {
         /// The recorded region in global screen points (top-left origin), used to normalise events.
         var region: CGRect
         var sourceRect: CGRect?
+        /// Spec 18: a second, audio-only filter limited to the chosen apps; nil records every app's audio.
+        var audioFilter: SCContentFilter?
     }
 
-    static func resolve(_ target: CaptureTarget, excludingProcessIds pids: [Int32] = []) async throws -> Resolved {
+    static func resolve(_ target: CaptureTarget, excludingProcessIds pids: [Int32] = [], audioBundleIds: [String] = []) async throws -> Resolved {
         let content = try await shareableContent()
         let excluded = content.applications.filter { pids.contains($0.processID) }
+        var resolved = try resolveTarget(target, content: content, excluded: excluded)
+        if !audioBundleIds.isEmpty {
+            let chosen = content.applications.filter { audioBundleIds.contains($0.bundleIdentifier) }
+            let display: SCDisplay?
+            switch target {
+            case .display(let id), .area(let id, _, _, _, _): display = content.displays.first { $0.displayID == id }
+            case .window: display = content.displays.first { $0.displayID == CGMainDisplayID() } ?? content.displays.first
+            }
+            if let display { resolved.audioFilter = SCContentFilter(display: display, including: chosen, exceptingWindows: []) }
+        }
+        return resolved
+    }
+
+    private static func resolveTarget(_ target: CaptureTarget, content: SCShareableContent, excluded: [SCRunningApplication]) throws -> Resolved {
         switch target {
         case .display(let id):
             guard let d = content.displays.first(where: { $0.displayID == id }) else { throw ProtocolError.targetNotFound }

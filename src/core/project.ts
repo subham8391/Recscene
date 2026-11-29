@@ -47,6 +47,8 @@ export interface Recording {
   screen: { width: number; height: number; file: string }
   camera?: { width: number; height: number; file: string }
   microphone?: { file: string }
+  /** Spec 94: whether screen.mov carries a system-audio track; missing on older projects. */
+  systemAudio?: boolean
   clicks: ClickEvent[]
   keys: KeyEvent[]
 }

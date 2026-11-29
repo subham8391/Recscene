@@ -7,7 +7,9 @@ import {
   ASPECT_PRESETS,
   CAMERA_MISSING,
   cameraDenied,
+  audioBundleIdsFor,
   cameraLabel,
+  systemAudioLabel,
   cameraStatus,
   clampArea,
   COUNTDOWN_OPTIONS,
@@ -52,6 +54,7 @@ export function Picker(): React.JSX.Element {
   const [sizesOpen, setSizesOpen] = useState(false)
   const [micOpen, setMicOpen] = useState(false)
   const [camOpen, setCamOpen] = useState(false)
+  const [sysOpen, setSysOpen] = useState(false)
   const [camError, setCamError] = useState<string | null>(null)
   const [phase, setPhase] = useState<Phase>({ kind: 'pick' })
   const drag = useRef<{ start: { x: number; y: number }; corner?: Corner; origin?: Rect } | null>(null)
@@ -128,7 +131,8 @@ export function Picker(): React.JSX.Element {
         ...(source === 'window' && windowId !== null ? { windowId } : {}),
         ...(source === 'area' && area ? { area } : {}),
         mic: prefs.recordMicrophone,
-        systemAudio: prefs.systemAudio === 'all',
+        systemAudio: prefs.systemAudio !== 'none',
+        audioBundleIds: audioBundleIdsFor(prefs, state.apps),
         micAutoGain: prefs.enableAutoGainControl,
         micEnhance: prefs.enableVoiceRecordingEnhancements,
         camera: prefs.recordCamera ? (cameraChoice.camera?.id ?? null) : null,
@@ -351,10 +355,30 @@ export function Picker(): React.JSX.Element {
                 </div>
               )}
             </div>
-            <button type="button" className={`device${prefs.systemAudio === 'all' ? ' device--on' : ''}`} aria-pressed={prefs.systemAudio === 'all'} onClick={() => savePrefs({ systemAudio: prefs.systemAudio === 'all' ? 'none' : 'all' })}>
-              <span className="device__thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" /></svg></span>
-              <span className="device__text"><span className="device__label">System audio</span><span className="device__value">{prefs.systemAudio === 'all' ? 'All apps' : "Don't record"}</span></span>
-            </button>
+            <div className="menu-anchor">
+              <button type="button" className={`device${prefs.systemAudio !== 'none' ? ' device--on' : ''}`} aria-pressed={prefs.systemAudio !== 'none'} title={prefs.systemAudio === 'none' ? 'Record system audio' : "Don't record system audio"} onClick={() => savePrefs({ systemAudio: prefs.systemAudio === 'none' ? 'all' : 'none' })} onContextMenu={(e) => { e.preventDefault(); setSysOpen((o) => !o) }}>
+                <span className="device__thumb"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" /></svg></span>
+                <span className="device__text"><span className="device__label">System audio</span><span className="device__value">{systemAudioLabel(prefs, state.apps)}</span></span>
+              </button>
+              <button type="button" className="device__more" aria-label="System audio options" aria-haspopup="menu" aria-expanded={sysOpen} onClick={(e) => { e.stopPropagation(); setSysOpen((o) => !o) }}>▾</button>
+              {sysOpen && (
+                <div role="menu" className="menu menu--mic menu--sys">
+                  <label className="menu__check"><input type="radio" name="sysaudio" checked={prefs.systemAudio === 'all'} onChange={() => savePrefs({ systemAudio: 'all' })} />Record system audio from all apps</label>
+                  <label className="menu__check"><input type="radio" name="sysaudio" checked={prefs.systemAudio === 'apps'} onChange={() => savePrefs({ systemAudio: 'apps' })} />Record system audio from selected apps</label>
+                  <label className="menu__check"><input type="radio" name="sysaudio" checked={prefs.systemAudio === 'none'} onChange={() => savePrefs({ systemAudio: 'none' })} />Don't record system audio</label>
+                  {prefs.systemAudio === 'apps' && (
+                    <div className="menu__apps" role="group" aria-label="Apps">
+                      <span className="muted menu__empty">Apps</span>
+                      {state.apps.length === 0 && <span className="muted menu__empty">No running apps found</span>}
+                      {state.apps.map((a) => (
+                        <label key={a.bundleId} className="menu__check"><input type="checkbox" checked={prefs.systemAudioApps.includes(a.bundleId)} onChange={(e) => savePrefs({ systemAudioApps: e.target.checked ? [...prefs.systemAudioApps, a.bundleId] : prefs.systemAudioApps.filter((id) => id !== a.bundleId) })} />{a.name}</label>
+                      ))}
+                    </div>
+                  )}
+                  <span className="muted menu__empty">Only the chosen apps' sound reaches the system-audio track; notifications and music elsewhere stay out.</span>
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="options">
@@ -371,7 +395,7 @@ export function Picker(): React.JSX.Element {
           <div className="panel__foot">
             <span className="muted panel__status">
               Permissions: Screen {permissions.screen ? '✓' : '✗'} · Camera {permissions.camera === 'granted' ? '✓' : '○'} · Keystrokes {permissions.inputMonitoring ? '✓' : '✗'} · Mic {permissions.microphone === 'granted' ? '✓' : '○'}
-              <br />Free space {formatBytes(state.freeSpaceBytes)} · {prefs.recordMicrophone ? 'mic on' : 'mic off'} · {prefs.systemAudio === 'all' ? 'system audio on' : 'system audio off'} · {cameraStatus(prefs, state.cameras, permissions.camera)}
+              <br />Free space {formatBytes(state.freeSpaceBytes)} · {prefs.recordMicrophone ? 'mic on' : 'mic off'} · {prefs.systemAudio === 'none' ? 'system audio off' : prefs.systemAudio === 'all' ? 'system audio on' : `system audio · ${systemAudioLabel(prefs, state.apps).toLowerCase()}`} · {cameraStatus(prefs, state.cameras, permissions.camera)}
             </span>
             <span className="panel__spacer" />
             <button type="button" className="record" onClick={() => void record()} disabled={phase.kind === 'starting' || !permissions.screen}>
