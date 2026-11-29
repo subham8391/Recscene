@@ -2,6 +2,8 @@
 
 Spec numbers refer to `docs/research/screen-studio-feature-specs.md`. A feature is done when its specs' behaviour holds in Recscene and its core logic has unit tests.
 
+The gaps still open after the 2026-11-21 design audit are specified item by item, with one GitHub issue each, in `docs/specs/2026-11-29-remaining-features.md`.
+
 ## M1 — daily driver
 | Area | Specs | Notes |
 | --- | --- | --- |
