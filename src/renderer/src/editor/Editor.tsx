@@ -77,6 +77,8 @@ import { ClipPanel } from './ClipPanel'
 import { CommandMenu } from './CommandMenu'
 import { CursorPanel } from './CursorPanel'
 import { ExportDialog } from './ExportDialog'
+import { Snow } from './Snow'
+import { isSnowSeason } from '@core/snow'
 import { CropTool } from './CropTool'
 import { Stage, type StageHandle } from './Stage'
 import { Timeline, type TrackId, type TrackVisibility } from './Timeline'
@@ -135,6 +137,13 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [zoomStyle, setZoomStyle] = useState<ZoomStyle>({})
   /** Spec 83: the timeline's scissors tool. */
   const [splitMode, setSplitMode] = useState(false)
+  /** Spec 79: the seasonal snow preference; the season itself is a date check (localStorage.recsceneSnow = '1' in DevTools forces it, to check the effect out of season). */
+  const [snowOn, setSnowOn] = useState(false)
+  const snowSeason = useMemo(() => isSnowSeason(new Date()) || localStorage.getItem('recsceneSnow') === '1', [])
+  useEffect(() => {
+    void window.recscene.prefs.get().then((raw) => setSnowOn(raw['enableSnow'] !== false))
+    return window.recscene.prefs.onChanged((s) => setSnowOn(s.enableSnow))
+  }, [])
   const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(null)
   const [draftLayouts, setDraftLayouts] = useState<CameraLayout[] | null>(null)
   const [layoutClipboard, setLayoutClipboard] = useState<LayoutSettings | null>(null)
@@ -785,6 +794,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           <button type="button" className={`btn btn--ghost${cropping ? ' btn--on' : ''}`} aria-pressed={cropping} title="Crop the recording (specs 100–101)" onClick={() => run('crop')}><Icon name="crop" size={15} />Crop <kbd>C</kbd></button>
           <button type="button" className={`btn btn--ghost${presetsOpen ? ' btn--on' : ''}`} title="Presets (specs 224–231)" onClick={() => setPresetsOpen(true)}><Icon name="presets" size={15} />Presets</button>
         </div>
+        {snowSeason && <button type="button" className={`btn btn--ghost titlebar__snow${snowOn ? ' btn--on' : ''}`} aria-pressed={snowOn} title="Jingle all the way" aria-label="Seasonal snow" onClick={() => { setSnowOn(!snowOn); void window.recscene.prefs.set({ enableSnow: !snowOn }) }}>❄</button>}
         <button type="button" className="btn btn--ghost" disabled title="Shareable links come later, for premium accounts"><Icon name="link" size={15} />Share link</button>
         <button type="button" className="btn btn--accent" title="Export ⌘E" onClick={() => run('export')}>Export</button>
       </header>
@@ -1209,6 +1219,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         />
       )}
       {overlay && <CommandMenu mode={overlay} actions={withOverrides(ACTIONS, prefs.shortcutOverrides)} onRun={(id) => { setOverlay(null); run(id) }} onClose={() => setOverlay(null)} />}
+      {snowSeason && snowOn && <Snow paused={exporting} />}
       {exporting && (
         <ExportDialog
           input={{ project, clips, sourceDurationMs, screenUrl: opened.media.screen, micUrl: opened.media.mic, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
