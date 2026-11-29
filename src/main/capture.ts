@@ -7,6 +7,7 @@ import {
   serializeCommand,
   splitLines,
   type CameraInfo,
+  type DeviceInfo,
   type HelperCommand,
   type HelperEvent,
   type Permissions,
@@ -126,6 +127,11 @@ export class CaptureClient extends EventEmitter {
   /** Spec 8: the webcams the helper can record. */
   listCameras(): Promise<CameraInfo[]> {
     return this.send({ cmd: 'cameras' }, 'cameras').then((e) => e.cameras)
+  }
+
+  /** Spec 6: USB-connected iPhones and iPads. */
+  listDevices(): Promise<DeviceInfo[]> {
+    return this.send({ cmd: 'devices' }, 'devices').then((e) => e.devices)
   }
 
   listTargets(): Promise<Extract<HelperEvent, { event: 'targets' }>> {

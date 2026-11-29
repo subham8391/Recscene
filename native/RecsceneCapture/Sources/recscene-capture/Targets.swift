@@ -64,6 +64,7 @@ enum Targets {
             switch target {
             case .display(let id), .area(let id, _, _, _, _): display = content.displays.first { $0.displayID == id }
             case .window: display = content.displays.first { $0.displayID == CGMainDisplayID() } ?? content.displays.first
+            case .device: display = nil
             }
             if let display { resolved.audioFilter = SCContentFilter(display: display, including: chosen, exceptingWindows: []) }
         }
@@ -83,6 +84,8 @@ enum Targets {
             let local = CGRect(x: x, y: y, width: width, height: height)
             let global = local.offsetBy(dx: d.frame.origin.x, dy: d.frame.origin.y)
             return Resolved(filter: SCContentFilter(display: d, excludingApplications: excluded, exceptingWindows: []), region: global, sourceRect: local)
+        case .device:
+            throw ProtocolError.badCommand("device targets are recorded by DeviceRecorder")
         }
     }
 }

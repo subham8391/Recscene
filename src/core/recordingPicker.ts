@@ -2,7 +2,7 @@
  * Pure logic behind the recording picker (specs 1–5, 13, 17, 21, 31, 39).
  * Rectangles are in display points with a top-left origin, matching the helper.
  */
-import type { AppTarget, CameraInfo, Permissions, WindowTarget } from './captureProtocol'
+import type { AppTarget, CameraInfo, DeviceInfo, Permissions, WindowTarget } from './captureProtocol'
 
 export type SourceKind = 'display' | 'window' | 'area' | 'device'
 
@@ -262,14 +262,18 @@ export interface PickerState {
   cameras: CameraInfo[]
   /** Spec 18: running apps for the system-audio menu. */
   apps: AppTarget[]
+  /** Spec 6: USB-connected iPhones and iPads. */
+  devices: DeviceInfo[]
 }
 
 /** What the picker sends back when Record is pressed. */
 export interface RecordRequest {
-  source: 'display' | 'window' | 'area'
+  source: 'display' | 'window' | 'area' | 'device'
   displayId: number
   windowId?: number
   area?: Rect
+  /** Spec 6: the device to record when the source is a device. */
+  deviceId?: string
   mic: boolean
   systemAudio: boolean
   /** Spec 18: only these apps' audio; empty means all. */
@@ -301,4 +305,30 @@ export function systemAudioLabel(prefs: Pick<PickerPrefs, 'systemAudio' | 'syste
 /** The bundle ids to send with a Record request: none for every app, and none when the mode is off. */
 export function audioBundleIdsFor(prefs: Pick<PickerPrefs, 'systemAudio' | 'systemAudioApps'>, apps: readonly AppTarget[]): string[] {
   return selectedAudioApps(prefs, apps).map((a) => a.bundleId)
+}
+
+// Spec 6: recording a USB-connected iPhone or iPad.
+export const NO_DEVICE = 'No USB-connected iPhone or iPad'
+export const DEVICE_STEPS = ['Connect it with a cable', 'Tap Trust on the device', 'Unlock it'] as const
+export const DEVICE_HINT = 'Records the connected iPhone or iPad with its own audio. Taps are not recorded, so there are no automatic zooms. A direct cable works best; hubs may not.'
+export const DEVICE_NEEDS_CAMERA = 'Recscene needs camera permission to record a connected device. Allow it in System Settings › Privacy & Security › Camera.'
+export const PICK_DEVICE_FIRST = 'Connect and pick an iPhone or iPad first.'
+
+/** The device to record: the chosen one while it is still connected, else the only one there is. */
+export function selectedDevice(devices: readonly DeviceInfo[], deviceId: string | null): DeviceInfo | null {
+  return devices.find((d) => d.id === deviceId) ?? (devices.length === 1 ? devices[0]! : null)
+}
+
+/** The status line's device part. */
+export function deviceStatus(devices: readonly DeviceInfo[], deviceId: string | null): string {
+  const d = selectedDevice(devices, deviceId)
+  return d ? `device: ${d.name}` : devices.length === 0 ? 'no device connected' : 'pick a device'
+}
+
+/** Spec 6: a lost device while starting reads as the competitor's message, not a stream code. */
+export function deviceErrorMessage(message: string, source: RecordRequest['source']): string {
+  if (source !== 'device') return message
+  if (/permission.*camera|camera.*permission/i.test(message)) return DEVICE_NEEDS_CAMERA
+  if (/not found|disconnected|reconnect/i.test(message)) return 'Device not found — make sure it is still connected, then try again.'
+  return message
 }

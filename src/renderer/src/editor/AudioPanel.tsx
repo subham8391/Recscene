@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { backgroundLabel, backgroundSource, bundledName, libraryName, MIC_MODES, MUSIC_CATEGORIES, MUTED_MIC, MUTED_SYSTEM, PODCAST_NOTE, type AudioConfig, type MusicTrack } from '@core/editor/audio'
+import { backgroundLabel, backgroundSource, bundledName, libraryName, MIC_MODES, MUSIC_CATEGORIES, MUTED_MIC, MUTED_SYSTEM, PODCAST_NOTE, type AudioConfig, type MusicTrack, MUTED_DEVICE } from '@core/editor/audio'
 import type { CursorConfig } from '@core/editor/cursor'
 
 interface Props {
   config: AudioConfig & CursorConfig
   hasMic: boolean
+  /** Spec 19: the project recorded an iPhone or iPad with its audio. */
+  hasDeviceAudio: boolean
   /** Specs 221, 292: how many voice-overs the project has. */
   voiceOverCount: number
   assetsUrl: string
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** The Audio inspector from the Audio board (specs 213–220, 14). */
-export function AudioPanel({ config, hasMic, voiceOverCount, assetsUrl, libraryUrl, projectUrl, onConfig, onAction }: Props): React.JSX.Element {
+export function AudioPanel({ config, hasMic, hasDeviceAudio, voiceOverCount, assetsUrl, libraryUrl, projectUrl, onConfig, onAction }: Props): React.JSX.Element {
   const [catalogue, setCatalogue] = useState<MusicTrack[]>([])
   const [library, setLibrary] = useState<string[]>([])
   const [genre, setGenre] = useState<string>('All')
@@ -84,8 +86,18 @@ export function AudioPanel({ config, hasMic, voiceOverCount, assetsUrl, libraryU
         <div className="hd"><h3>System audio</h3><span>{config.muteSystemAudio ? 'Muted' : `${Math.round(config.systemAudioVolume * 100)}%`}</span></div>
         <input type="range" min={0} max={1} step={0.01} value={config.systemAudioVolume} aria-label="System audio volume" disabled={config.muteSystemAudio} onChange={(e) => onConfig({ systemAudioVolume: Number(e.target.value) })} />
         <label className="toggle"><span><b>Mute system audio</b><small>{config.muteSystemAudio ? MUTED_SYSTEM : 'Recorded with the screen when system audio was on.'}</small></span><input type="checkbox" checked={config.muteSystemAudio} onChange={(e) => onConfig({ muteSystemAudio: e.target.checked })} /></label>
-        <div className="hd"><span className="muted">External device audio</span><span className="muted">Muted</span></div>
-        <p className="note">iPhone or iPad audio when recording a device. Device recording is not built yet.</p>
+        {hasDeviceAudio ? (
+          <>
+            <div className="hd"><h3>External device audio</h3><span>{config.muteExternalDeviceAudio ? 'Muted' : `${Math.round(config.externalDeviceAudioVolume * 100)}%`}</span></div>
+            <input type="range" min={0} max={1} step={0.01} value={config.externalDeviceAudioVolume} aria-label="External device audio volume" disabled={config.muteExternalDeviceAudio} onChange={(e) => onConfig({ externalDeviceAudioVolume: Number(e.target.value) })} />
+            <label className="toggle"><span><b>Mute external device audio</b><small>{config.muteExternalDeviceAudio ? MUTED_DEVICE : 'The iPhone or iPad\'s own sound, recorded with its screen.'}</small></span><input type="checkbox" checked={config.muteExternalDeviceAudio} onChange={(e) => onConfig({ muteExternalDeviceAudio: e.target.checked })} /></label>
+          </>
+        ) : (
+          <>
+            <div className="hd"><span className="muted">External device audio</span><span className="muted">None</span></div>
+            <p className="note">Only recordings of a connected iPhone or iPad have it.</p>
+          </>
+        )}
       </section>
 
       <section className="sec">

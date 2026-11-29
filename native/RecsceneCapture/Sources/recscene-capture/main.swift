@@ -16,6 +16,8 @@ func handle(_ command: Command) async {
             output.send(try await Targets.list())
         case .cameras:
             output.send(.cameras(Camera.list()))
+        case .devices:
+            output.send(.devices(Devices.list()))
         case .start(let options):
             guard session == nil else { throw ProtocolError.alreadyRecording }
             let s = try await Session(options: options)

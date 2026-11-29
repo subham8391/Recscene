@@ -192,7 +192,8 @@ export class ProjectService {
         library: LIBRARY_URL,
         screen: mediaUrl(projectDir, project.recording.screen.file),
         ...(project.recording.microphone && (await has(project.recording.microphone.file)) ? { mic: mediaUrl(projectDir, project.recording.microphone.file) } : {}),
-        ...(project.recording.camera && (await has(project.recording.camera.file)) ? { camera: mediaUrl(projectDir, project.recording.camera.file) } : {})
+        ...(project.recording.camera && (await has(project.recording.camera.file)) ? { camera: mediaUrl(projectDir, project.recording.camera.file) } : {}),
+        ...(project.recording.deviceAudio && (await has(project.recording.deviceAudio.file)) ? { deviceAudio: mediaUrl(projectDir, project.recording.deviceAudio.file) } : {})
       }
     }
     return opened

@@ -985,3 +985,26 @@ html[data-route='campreview'] body {
   margin: 4px 0;
   padding: 4px 0;
 }
+
+/* Spec 6: the device list's empty state */
+.devices__empty {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px;
+  color: var(--text);
+}
+
+.devices__steps {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text3);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.windows .note {
+  margin: 0;
+  color: var(--text3);
+  font-size: 11px;
+}

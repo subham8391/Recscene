@@ -37,6 +37,8 @@ export type CaptureTarget =
   | { kind: 'display'; id: number }
   | { kind: 'window'; id: number }
   | { kind: 'area'; displayId: number; x: number; y: number; width: number; height: number }
+  /** Spec 6: a USB-connected iPhone or iPad from the `devices` command. */
+  | { kind: 'device'; id: string }
 
 export interface StartOptions {
   target: CaptureTarget
@@ -67,11 +69,20 @@ export interface CameraInfo {
   maxHeight: number
 }
 
+/** Spec 6: a USB-connected iPhone or iPad. */
+export interface DeviceInfo {
+  id: string
+  name: string
+  /** AVFoundation's model id, e.g. "iOS Device"; used to pick a mockup. */
+  model: string
+}
+
 export type HelperCommand =
   | { cmd: 'ping' }
   | { cmd: 'permissions'; request?: boolean }
   | { cmd: 'list' }
   | { cmd: 'cameras' }
+  | { cmd: 'devices' }
   | ({ cmd: 'start' } & StartOptions)
   | { cmd: 'stop' }
   | { cmd: 'pause' }
@@ -104,6 +115,8 @@ export interface StoppedFiles {
   events: string
   mic?: string
   camera?: string
+  /** Spec 19: the iPhone or iPad's own audio, for device recordings. */
+  deviceAudio?: string
 }
 
 export type HelperEvent =
@@ -111,6 +124,7 @@ export type HelperEvent =
   | ({ event: 'permissions' } & Permissions)
   | { event: 'targets'; displays: DisplayTarget[]; windows: WindowTarget[]; apps?: AppTarget[] }
   | { event: 'cameras'; cameras: CameraInfo[] }
+  | { event: 'devices'; devices: DeviceInfo[] }
   | { event: 'started'; outputDir: string; width: number; height: number }
   | { event: 'stopped'; durationMs: number; files: StoppedFiles; micOffsetMs?: number; frames: number; cameraWidth?: number; cameraHeight?: number; systemAudio?: boolean }
   | { event: 'paused'; timeMs: number }
@@ -128,7 +142,7 @@ export type HelperEvent =
   | { event: 'warning'; message: string }
   | { event: 'error'; code: string; message: string }
 
-const EVENT_NAMES = new Set(['pong', 'permissions', 'targets', 'cameras', 'started', 'stopped', 'paused', 'resumed', 'marked', 'cancelled', 'probed', 'imported', 'muxed', 'encoded', 'transcribed', 'faces', 'matted', 'speechLocales', 'warning', 'error'])
+const EVENT_NAMES = new Set(['pong', 'permissions', 'targets', 'cameras', 'devices', 'started', 'stopped', 'paused', 'resumed', 'marked', 'cancelled', 'probed', 'imported', 'muxed', 'encoded', 'transcribed', 'faces', 'matted', 'speechLocales', 'warning', 'error'])
 
 /** Parses one stdout line. Returns null for blank lines and anything that is not a helper event. */
 export function parseHelperLine(line: string): HelperEvent | null {

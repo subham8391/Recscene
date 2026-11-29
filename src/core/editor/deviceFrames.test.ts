@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEVICE_FRAMES, frameByKey, frameLabel, framesFor, layoutFrame } from './deviceFrames'
+import { DEVICE_FRAMES, deviceFrameFor, frameByKey, frameLabel, framesFor, layoutFrame } from './deviceFrames'
 
 describe('device frames (specs 185–187)', () => {
   it('ships a catalogue with unique keys across families, colours and orientations', () => {
@@ -32,5 +32,13 @@ describe('device frames (specs 185–187)', () => {
     expect(p.frame.height).toBeLessThanOrEqual(600.001)
     expect(p.screen.height).toBeGreaterThan(p.screen.width)
     expect(frameLabel(phone)).toContain('portrait')
+  })
+})
+
+describe('deviceFrameFor (spec 6)', () => {
+  it('picks an iPad or iPhone frame in the recording orientation', () => {
+    expect(deviceFrameFor('iOS Device', { width: 1179, height: 2556 })).toMatch(/^iphone-.*-portrait$/)
+    expect(deviceFrameFor('iOS Device', { width: 2556, height: 1179 })).toMatch(/^iphone-.*-landscape$/)
+    expect(deviceFrameFor('iPad', { width: 2752, height: 2064 })).toMatch(/^ipad-.*-landscape$/)
   })
 })

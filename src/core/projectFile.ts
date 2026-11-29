@@ -2,6 +2,7 @@ import type { RecordedEvents } from './captureProtocol'
 import type { RecordingMarker } from './recordingSession'
 import { defaultClip } from './editor/clips'
 import { automaticZooms } from './editor/zooms'
+import { deviceFrameFor } from './editor/deviceFrames'
 import { defaultProjectConfig, type Project, type ProjectConfig } from './project'
 
 /** The folder name for a new recording, e.g. "Recording 2026-11-17 at 15.09.recscene". */
@@ -22,6 +23,10 @@ export interface NewProjectInput {
   camera?: { width: number; height: number; file: string }
   /** Spec 94: whether screen.mov carries a system-audio track. */
   systemAudio?: boolean
+  /** Spec 6: the recorded iPhone or iPad; the project then starts in a matching mockup. */
+  device?: { name: string; model: string }
+  /** Spec 19. */
+  deviceAudio?: { file: string }
   events: RecordedEvents
   flags?: number[]
   /** Spec 102–103: zoom level for the generated zooms; null skips generation. */
@@ -36,7 +41,7 @@ export function newProject(input: NewProjectInput): Project {
     version: 1,
     name: input.name,
     meta: { recordingFlags: input.flags ?? [] },
-    config: { ...(input.config ?? defaultProjectConfig) },
+    config: { ...(input.config ?? defaultProjectConfig), ...(input.device ? { deviceFrameKey: deviceFrameFor(input.device.model, input.screen) } : {}) },
     recording: {
       id: input.id,
       createdAt: input.createdAt,
@@ -45,6 +50,8 @@ export function newProject(input: NewProjectInput): Project {
       ...(input.mic ? { microphone: input.mic } : {}),
       ...(input.camera ? { camera: input.camera } : {}),
       ...(input.systemAudio !== undefined ? { systemAudio: input.systemAudio } : {}),
+      ...(input.device ? { device: input.device } : {}),
+      ...(input.deviceAudio ? { deviceAudio: input.deviceAudio } : {}),
       clicks: input.events.clicks,
       keys: input.events.keys
     },
@@ -66,5 +73,5 @@ export interface OpenedProject {
   cursor: { timeMs: number; x: number; y: number }[]
   /** Specs 134–136: cursor type changes from events.json. */
   cursorTypes: { timeMs: number; type: string }[]
-  media: { screen: string; mic?: string; systemAudio?: string; camera?: string; assets: string; library: string }
+  media: { screen: string; mic?: string; systemAudio?: string; camera?: string; deviceAudio?: string; assets: string; library: string }
 }

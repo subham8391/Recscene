@@ -55,3 +55,22 @@ describe('normaliseProject', () => {
     expect(kept.clips[0]?.id).toBe('keep')
   })
 })
+
+describe('device recordings (specs 6, 19)', () => {
+  it('keeps the device and its audio and starts in a matching mockup', () => {
+    const project = newProject({
+      id: 'rec-3',
+      name: 'Phone',
+      createdAt: '2026-11-29T09:05:00.000Z',
+      durationMs: 5000,
+      screen: { width: 1179, height: 2556, file: 'screen.mov' },
+      device: { name: "Subham's iPhone", model: 'iOS Device' },
+      deviceAudio: { file: 'device.m4a' },
+      events: { clicks: [], keys: [], cursor: [], cursorTypes: [] }
+    })
+    expect(project.recording.device).toEqual({ name: "Subham's iPhone", model: 'iOS Device' })
+    expect(project.recording.deviceAudio).toEqual({ file: 'device.m4a' })
+    expect(project.config.deviceFrameKey).toMatch(/^iphone-.*-portrait$/)
+    expect(project.zooms).toEqual([])
+  })
+})

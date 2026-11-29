@@ -34,7 +34,7 @@ import { activeMask } from '@core/editor/masks'
 import type { Project } from '@core/project'
 import { drawMask } from './maskDraw'
 import { keyWidth, labelAt, labelMetrics, shortcutEvents } from '@core/editor/shortcuts'
-import { masterGain, micGain, musicGain, musicSegments, systemGain } from '@core/editor/audio'
+import { deviceGain, masterGain, micGain, musicGain, musicSegments, systemGain } from '@core/editor/audio'
 import { buildCues, captionMetrics, CUE_DEFAULTS, cueAt, ONE_LINE, spokenIndex } from '@core/editor/captions'
 import { buildMicChain, peakOf, toMono } from './micGraph'
 
@@ -44,6 +44,8 @@ export interface ExportInput {
   sourceDurationMs: number
   screenUrl: string
   micUrl?: string
+  /** Spec 19: the iPhone or iPad's own audio of a device recording. */
+  deviceAudioUrl?: string
   /** Spec 8: the webcam track, composited per the camera layouts (148–164). */
   cameraUrl?: string
   /** Face tracking: face samples for the webcam; empty when off. */
@@ -177,6 +179,11 @@ async function mixAudio(input: ExportInput, totalMs: number): Promise<AudioBuffe
   if (!cfg.muteSystemAudio && cfg.systemAudioVolume > 0) {
     const sys = await decode(input.screenUrl)
     if (sys) playClips(sys, (clip) => systemGain(clip, cfg), original)
+  }
+  // External device audio (19, 95, 216): the iPhone or iPad's own track, in source time like the microphone.
+  if (input.deviceAudioUrl && !cfg.muteExternalDeviceAudio && cfg.externalDeviceAudioVolume > 0) {
+    const dev = await decode(input.deviceAudioUrl)
+    if (dev) playClips(dev, (clip) => deviceGain(clip, cfg), original)
   }
   // Voice-overs (221, 292): each segment plays its piece of the file at the clip's speed when synchronized.
   const voiceBuffers = new Map<string, AudioBuffer | null>()

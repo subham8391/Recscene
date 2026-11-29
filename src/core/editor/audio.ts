@@ -16,8 +16,10 @@ export interface AudioConfig {
   muteSystemAudio: boolean
   /** Spec 215's level, 0–1, multiplied by the clip's own system audio volume. */
   systemAudioVolume: number
-  /** Spec 216 (no device audio is recorded yet; stored for later). */
+  /** Spec 216: silences the iPhone or iPad's audio of a device recording. */
   muteExternalDeviceAudio: boolean
+  /** Spec 19's level, 0–1, multiplied by the clip's own device audio volume. */
+  externalDeviceAudioVolume: number
   /** Spec 217 as the board's modes: off plays the file as recorded. */
   microphoneMode: MicrophoneMode
   /** Spec 14: off folds the microphone to mono. */
@@ -37,6 +39,7 @@ export const defaultAudioConfig: AudioConfig = {
   muteSystemAudio: false,
   systemAudioVolume: 1,
   muteExternalDeviceAudio: false,
+  externalDeviceAudioVolume: 1,
   microphoneMode: 'off',
   microphoneInStereoMode: false,
   backgroundAudioFileName: null,
@@ -130,6 +133,12 @@ export function micGain(clip: Clip, config: AudioConfig): number {
 export function systemGain(clip: Clip, config: AudioConfig): number {
   if (config.muteSystemAudio || !clipAudible(clip, config)) return 0
   return Math.max(0, Math.min(1, clip.systemAudioVolume)) * Math.max(0, Math.min(1, config.systemAudioVolume))
+}
+
+/** Spec 19, 95, 216: the iPhone or iPad audio gain for a clip (0 when muted), before the master volume. */
+export function deviceGain(clip: Clip, config: AudioConfig): number {
+  if (config.muteExternalDeviceAudio || !clipAudible(clip, config)) return 0
+  return Math.max(0, Math.min(1, clip.externalDeviceAudioVolume ?? 1)) * Math.max(0, Math.min(1, config.externalDeviceAudioVolume ?? 1))
 }
 
 /** The background music gain, before the master volume (spec 220). */
