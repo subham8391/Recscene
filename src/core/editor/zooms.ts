@@ -6,6 +6,19 @@ import type { ClickEvent, Point } from '../project'
 
 export type ZoomType = 'follow-click-groups' | 'follow-mouse' | 'manual'
 
+/** Spec 283: a zoom either magnifies the whole frame (classic) or shows a glass loupe over it. */
+export type ZoomPresentation = 'screen' | 'loupe'
+
+export interface LoupeOptions {
+  /** Disc radius as a fraction of the frame's shorter side, 0.25–0.75. */
+  radius01: number
+  /** Width of the darkened inner bevel as a fraction of the radius. */
+  bevelRatio: number
+  /** 0–1: how far the red and blue fringes sit from the rim. */
+  chromaticAberration: number
+  hasGlassOptics: boolean
+}
+
 export interface ZoomRange {
   id: string
   startMs: number
@@ -21,6 +34,10 @@ export interface ZoomRange {
   hasInstantAnimation: boolean
   /** True for zooms the app generated from clicks. */
   isSystem: boolean
+  /** Spec 283; missing means 'screen'. */
+  presentation?: ZoomPresentation
+  /** Spec 283; missing means LOUPE_DEFAULTS. */
+  loupeOptions?: LoupeOptions
 }
 
 export type ZoomSettings = Pick<ZoomRange, 'type' | 'zoom' | 'isDisabled' | 'manualTargetPoint' | 'snapToEdgesRatio'>
@@ -36,6 +53,55 @@ export const SNAP_DEFAULT = 0.25
 export const SNAP_MAX = 0.45
 /** Spec 108: number keys 1–9 pick these levels; 0 restores the default. */
 export const ZOOM_PRESETS = [1, 1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4, 2.6] as const
+export const LOUPE_RADIUS_MIN = 0.25
+export const LOUPE_RADIUS_MAX = 0.75
+export const LOUPE_DEFAULTS: LoupeOptions = { radius01: 0.35, bevelRatio: 0.2, chromaticAberration: 0.5, hasGlassOptics: true }
+
+/** The style a new zoom copies from the last edited one (spec 283). */
+export type ZoomStyle = Pick<ZoomRange, 'presentation' | 'loupeOptions'>
+
+export const isLoupe = (z: Pick<ZoomRange, 'presentation'> | null | undefined): boolean => z?.presentation === 'loupe'
+
+export function loupeOptionsOf(z: Pick<ZoomRange, 'loupeOptions'>): LoupeOptions {
+  const o = z.loupeOptions
+  if (!o) return LOUPE_DEFAULTS
+  return {
+    radius01: Math.min(LOUPE_RADIUS_MAX, Math.max(LOUPE_RADIUS_MIN, Number.isFinite(o.radius01) ? o.radius01 : LOUPE_DEFAULTS.radius01)),
+    bevelRatio: Number.isFinite(o.bevelRatio) ? Math.min(0.5, Math.max(0, o.bevelRatio)) : LOUPE_DEFAULTS.bevelRatio,
+    chromaticAberration: Number.isFinite(o.chromaticAberration) ? Math.min(1, Math.max(0, o.chromaticAberration)) : LOUPE_DEFAULTS.chromaticAberration,
+    hasGlassOptics: typeof o.hasGlassOptics === 'boolean' ? o.hasGlassOptics : LOUPE_DEFAULTS.hasGlassOptics
+  }
+}
+
+/** Fills the spec 283 fields of a zoom read from an older project file. */
+export function normaliseZoom(z: ZoomRange): ZoomRange {
+  return { ...z, presentation: z.presentation === 'loupe' ? 'loupe' : 'screen', loupeOptions: loupeOptionsOf(z) }
+}
+
+export interface LoupeGeometry {
+  /** Disc centre in box pixels. */
+  cx: number
+  cy: number
+  /** Disc radius in box pixels. */
+  r: number
+  /** How much larger the footage inside the disc is drawn. */
+  magnification: number
+}
+
+/**
+ * Spec 283: where the loupe is and how big, from the camera's current viewport
+ * (its spring-driven centre and scale). The disc grows with the scale so it
+ * appears and disappears over the zoom's animation, and stays inside the box.
+ */
+export function loupeGeometry(view: { center: Point; scale: number }, zoom: Pick<ZoomRange, 'zoom' | 'loupeOptions'>, box: { width: number; height: number }): LoupeGeometry | null {
+  const full = Math.max(ZOOM_MIN + 0.001, zoom.zoom)
+  const growth = Math.min(1, Math.max(0, (view.scale - 1) / (full - 1)))
+  if (growth < 0.002) return null
+  const short = Math.min(box.width, box.height)
+  const r = loupeOptionsOf(zoom).radius01 * short * growth
+  const axis = (v: number, size: number): number => (2 * r >= size ? size / 2 : Math.min(size - r, Math.max(r, v)))
+  return { cx: axis(view.center.x * box.width, box.width), cy: axis(view.center.y * box.height, box.height), r, magnification: Math.max(1, view.scale) }
+}
 
 let counter = 0
 export const newZoomId = (): string => `zoom-${Date.now().toString(36)}-${(counter += 1)}`
@@ -96,13 +162,13 @@ export function freeRangeAt(zooms: readonly ZoomRange[], timeMs: number, duratio
 }
 
 /** Spec 104: a 3 s zoom at the time (or the dragged range), fitted into the free space. */
-export function addZoomAt(zooms: readonly ZoomRange[], timeMs: number, durationMs: number, defaultZoom: number, type: ZoomType = 'follow-click-groups', lengthMs = DEFAULT_ZOOM_LENGTH_MS): { zooms: ZoomRange[]; zoom?: ZoomRange; error?: string } {
+export function addZoomAt(zooms: readonly ZoomRange[], timeMs: number, durationMs: number, defaultZoom: number, type: ZoomType = 'follow-click-groups', lengthMs = DEFAULT_ZOOM_LENGTH_MS, style: ZoomStyle = {}): { zooms: ZoomRange[]; zoom?: ZoomRange; error?: string } {
   const free = freeRangeAt(zooms, timeMs, durationMs)
   if (!free) return { zooms: [...zooms], error: 'Could not insert zoom at currently selected time' }
   const start = Math.max(free.start, Math.min(timeMs, free.end - MIN_ZOOM_MS))
   const end = Math.min(free.end, start + lengthMs)
   if (end - start < MIN_ZOOM_MS) return { zooms: [...zooms], error: 'Could not insert zoom at currently selected time' }
-  const zoom = makeZoom(start, end, defaultZoom, { type })
+  const zoom = makeZoom(start, end, defaultZoom, { type, ...style })
   return { zooms: sorted([...zooms, zoom]), zoom }
 }
 

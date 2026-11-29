@@ -2,7 +2,8 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { fitBox, outputRatio, type Box } from '@core/editor/aspect'
 import { gradientCss, screenLayout, shadowCss, withAlpha } from '@core/editor/background'
 import { cameraAtRest, cameraStep, cameraViewport, cursorAt, targetViewport, viewportTransform, type CameraState, type CursorSample } from '@core/editor/camera'
-import { zoomAt } from '@core/editor/zooms'
+import { isLoupe, loupeGeometry, zoomAt, type ZoomRange } from '@core/editor/zooms'
+import { drawLoupe } from './loupeDraw'
 import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
 import { activeMask, type MaskRegion } from '@core/editor/masks'
 import { applySilence, type TimeRange } from '@core/editor/speech'
@@ -106,6 +107,10 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, sc
   const camLayer = useRef<HTMLDivElement>(null)
   const camMotion = useRef<CameraMotion | null>(null)
   const camera = useRef<CameraState>(cameraAtRest({ center: { x: 0.5, y: 0.5 }, scale: 1 }))
+  const loupeCanvas = useRef<HTMLCanvasElement>(null)
+  /** The zoom the camera is animating from or to; decides how the preview presents it (spec 283). */
+  const lastZoom = useRef<ZoomRange | null>(null)
+  const loupeDrawn = useRef(false)
   const latest = useRef({ sourceMs, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, frame: { width: 0, height: 0 }, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', silenceGaps, recordingHidden: false })
   const [size, setSize] = useState({ width: 0, height: 0 })
   useEffect(() => {
@@ -258,14 +263,41 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, sc
       const target = targetViewport(ms, zooms, (t) => cursorAt(samples, t))
       const active = zoomAt(zooms, ms)
       camera.current = cameraStep(camera.current, target, dt, spring, !!active?.hasInstantAnimation)
+      if (active) lastZoom.current = active
+      const presenting = active ?? lastZoom.current
+      const loupe = isLoupe(presenting)
       const el = cameraLayer.current
       if (el) {
         const v = cameraViewport(camera.current)
-        el.style.transform = viewportTransform(v, el.clientWidth, el.clientHeight)
+        // Spec 283: a loupe leaves the frame unzoomed and draws the magnified disc on top.
+        el.style.transform = loupe ? '' : viewportTransform(v, el.clientWidth, el.clientHeight)
         // Specs 146–147: the screen blurs with pans and zoom changes (off in performance mode, spec 70).
         const cfg = latest.current.config
-        const blur = latest.current.blurOn ? screenBlurPx(camera.current, el.clientWidth, cfg.motionBlurAmount, cfg.motionBlurScreenMoveAmount, cfg.motionBlurScreenZoomAmount) : 0
+        const blur = latest.current.blurOn && !loupe ? screenBlurPx(camera.current, el.clientWidth, cfg.motionBlurAmount, cfg.motionBlurScreenMoveAmount, cfg.motionBlurScreenZoomAmount) : 0
         el.style.filter = blur > 0.4 ? `blur(${blur.toFixed(1)}px)` : ''
+      }
+      const lc = loupeCanvas.current
+      const sv = video.current
+      if (lc) {
+        const geo = loupe && presenting && sv && sv.videoWidth > 0 ? loupeGeometry(cameraViewport(camera.current), presenting, { width: lc.clientWidth, height: lc.clientHeight }) : null
+        if (geo && sv && presenting) {
+          const dpr = window.devicePixelRatio || 1
+          const w = Math.round(lc.clientWidth * dpr)
+          const h = Math.round(lc.clientHeight * dpr)
+          if (lc.width !== w || lc.height !== h) { lc.width = w; lc.height = h }
+          const ctx = lc.getContext('2d')
+          if (ctx) {
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+            ctx.clearRect(0, 0, lc.clientWidth, lc.clientHeight)
+            const cr = latest.current.config.recordingCrop
+            const src = cr ? { sx: cr.x * sv.videoWidth, sy: cr.y * sv.videoHeight, sw: cr.width * sv.videoWidth, sh: cr.height * sv.videoHeight } : { sx: 0, sy: 0, sw: sv.videoWidth, sh: sv.videoHeight }
+            drawLoupe(ctx, sv, src, { x: 0, y: 0, width: lc.clientWidth, height: lc.clientHeight }, geo, presenting, 1)
+            loupeDrawn.current = true
+          }
+        } else if (loupeDrawn.current) {
+          lc.getContext('2d')?.clearRect(0, 0, lc.width, lc.height)
+          loupeDrawn.current = false
+        }
       }
       // The webcam box (specs 148–164): spring between layouts, shrink during zooms, fade when hidden.
       const lay = camLayer.current
@@ -495,6 +527,7 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, sc
               />
             </div>
           </div>
+          <canvas ref={loupeCanvas} className="stage__loupe" aria-hidden="true" />
           <ShortcutLayer events={shortcutEvents(project.recording.keys, project.config)} config={project.config} sourceMs={sourceMs} frame={{ width: inner.width, height: inner.height }} />
         </div>
         {reelMode && (

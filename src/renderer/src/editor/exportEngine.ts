@@ -16,7 +16,8 @@ import { drawSprite } from './cursorSprites'
 import { frameByKey, layoutFrame } from '@core/editor/deviceFrames'
 import { screenBlurPx } from '@core/editor/camera'
 import { outputSize, videoBitrate, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
-import { zoomAt } from '@core/editor/zooms'
+import { isLoupe, loupeGeometry, zoomAt, type ZoomRange } from '@core/editor/zooms'
+import { drawLoupe } from './loupeDraw'
 import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
 import { applySilence, type TimeRange } from '@core/editor/speech'
 import { hiddenOutputRanges, recordingHiddenAt, voiceOverSegments } from '@core/editor/voiceovers'
@@ -281,6 +282,7 @@ export async function runExport(
   const samples = removeShakes(input.cursor, cfg.removeCurshorShakeTreshold, rec)
   const spring = cfg.screenMovementSpring
   let camera = cameraAtRest({ center: { x: 0.5, y: 0.5 }, scale: 1 })
+  let lastZoom: ZoomRange | null = null
   let cursorMotion = cursorAtRest(cursorAt(samples, 0))
   let cursorOpacity = 1
   const dt = 1000 / settings.fps
@@ -360,13 +362,18 @@ export async function runExport(
     const cursorPos = cursorAt(samples, sourceMs)
     const targetView = targetViewport(sourceMs, project.zooms, () => cursorPos)
     camera = cameraStep(camera, targetView, dt, spring, !!zoomAt(project.zooms, sourceMs)?.hasInstantAnimation)
-    const view = cameraViewport(camera)
+    const realView = cameraViewport(camera)
+    if (activeZoom) lastZoom = activeZoom
+    const presenting = activeZoom ?? lastZoom
+    const loupe = isLoupe(presenting)
+    // Spec 283: a loupe keeps the frame unzoomed and draws the magnified disc after the masks.
+    const view = loupe ? { center: { x: 0.5, y: 0.5 }, scale: 1 } : realView
     ctx.save()
     ctx.beginPath()
     ctx.roundRect(screen.x, screen.y, screen.width, screen.height, radius)
     ctx.clip()
     // Specs 146–147: the screen's motion blur from pans and zoom changes.
-    const screenBlur = screenBlurPx(camera, screen.width, cfg.motionBlurAmount, cfg.motionBlurScreenMoveAmount, cfg.motionBlurScreenZoomAmount)
+    const screenBlur = loupe ? 0 : screenBlurPx(camera, screen.width, cfg.motionBlurAmount, cfg.motionBlurScreenMoveAmount, cfg.motionBlurScreenZoomAmount)
     if (screenBlur > 0.4) ctx.filter = `blur(${screenBlur.toFixed(1)}px)`
     ctx.translate(screen.x + screen.width / 2 - view.center.x * screen.width * view.scale, screen.y + screen.height / 2 - view.center.y * screen.height * view.scale)
     ctx.scale(view.scale, view.scale)
@@ -379,6 +386,10 @@ export async function runExport(
     // Masks (189–198) over the recording, before the cursor
     const am = activeMask(project.masks, sourceMs)
     if (am) drawMask(ctx, am, video, crop, { width: screen.width, height: screen.height }, size.width)
+    if (loupe && presenting) {
+      const geo = loupeGeometry(realView, presenting, { width: screen.width, height: screen.height })
+      if (geo) drawLoupe(ctx, video, { sx, sy, sw, sh }, { x: 0, y: 0, width: screen.width, height: screen.height }, geo, presenting, exportScale)
+    }
     // Cursor (125–147) in screen space
     const tgt = cursorTarget(samples, sourceMs, { startMs: 0, endMs: input.sourceDurationMs, config: cfg, clipHidden: !!clip?.hideCursor })
     const smooth = !cfg.disableMouseMovementSpring && !clip?.disableSmoothMouseMovement

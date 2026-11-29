@@ -28,6 +28,12 @@ describe('clampCenter', () => {
 })
 
 describe('targetViewport', () => {
+  it('leaves a loupe zoom centred on its target instead of clamping the frame', () => {
+    const z = makeZoom(0, 3000, 2, { type: 'manual', manualTargetPoint: { x: 0.02, y: 1.4 }, presentation: 'loupe' })
+    expect(targetViewport(1000, [z], () => ({ x: 0.5, y: 0.5 }))).toEqual({ center: { x: 0.02, y: 1 }, scale: 2 })
+    expect(targetViewport(1000, [{ ...z, presentation: 'screen' }], () => ({ x: 0.5, y: 0.5 })).center.x).toBe(0.25)
+  })
+
   it('follows the cursor for auto zooms, the point for manual, and rests outside zooms', () => {
     const auto = makeZoom(0, 2000, 2, { id: 'a' })
     const manual = makeZoom(3000, 5000, 2, { id: 'm', type: 'manual', manualTargetPoint: { x: 0.8, y: 0.8 } })

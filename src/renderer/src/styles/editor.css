@@ -2929,3 +2929,37 @@ select.input:focus-visible {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+
+/* Spec 283: the glass loupe is drawn on its own canvas above the screen and cursor */
+.stage__loupe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.modes--icons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mode--icon {
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 70px;
+  padding: 10px 12px;
+  border: 2px solid var(--line2);
+  border-radius: 10px;
+  text-align: center;
+}
+
+.mode--icon.mode--on {
+  border-color: var(--accent);
+}
+
+.mode--icon b {
+  font-weight: 500;
+}

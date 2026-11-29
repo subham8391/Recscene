@@ -39,6 +39,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'addManualZoom', label: 'Add manual zoom', group: 'Zoom' },
   { id: 'duplicateZoom', label: 'Duplicate zoom', group: 'Zoom' },
   { id: 'toggleZoomDisabled', label: 'Enable / disable zoom', group: 'Zoom' },
+  { id: 'toggleZoomLoupe', label: 'Toggle zoom loupe mode', group: 'Zoom' },
   { id: 'disableAllZooms', label: 'Disable all zooms', group: 'Zoom' },
   { id: 'enableAllZooms', label: 'Enable all zooms', group: 'Zoom' },
   { id: 'applyZoomLevelToAll', label: 'Apply zoom level to all zooms', group: 'Zoom' },

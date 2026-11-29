@@ -7,7 +7,12 @@ import {
   clampZoom,
   duplicateZoom,
   freeRangeAt,
+  isLoupe,
+  LOUPE_DEFAULTS,
+  loupeGeometry,
+  loupeOptionsOf,
   makeZoom,
+  normaliseZoom,
   moveZoom,
   removeZoom,
   setAllDisabled,
@@ -94,5 +99,42 @@ describe('duplicate, split, remove', () => {
     expect(splitZoom(zooms, 50).error).toBe('The part you want to cut is too short')
     expect(splitZoom(zooms, 5000).error).toBe('No zoom at the playhead')
     expect(removeZoom(zooms, 'a')).toEqual([])
+  })
+})
+
+describe('glass loupe (spec 283)', () => {
+  it('normalises older zooms to the classic presentation with default loupe options', () => {
+    const old = makeZoom(0, 3000, 2)
+    delete (old as Partial<typeof old>).presentation
+    delete (old as Partial<typeof old>).loupeOptions
+    const z = normaliseZoom(old)
+    expect(z.presentation).toBe('screen')
+    expect(z.loupeOptions).toEqual(LOUPE_DEFAULTS)
+    expect(isLoupe(z)).toBe(false)
+    expect(isLoupe({ ...z, presentation: 'loupe' })).toBe(true)
+    expect(loupeOptionsOf({ loupeOptions: { radius01: 2, bevelRatio: -1, chromaticAberration: 3, hasGlassOptics: false } })).toEqual({ radius01: 0.75, bevelRatio: 0, chromaticAberration: 1, hasGlassOptics: false })
+  })
+
+  it('new zooms copy the last edited style', () => {
+    const r = addZoomAt([], 1000, D, 2, 'follow-mouse', 3000, { presentation: 'loupe', loupeOptions: { ...LOUPE_DEFAULTS, radius01: 0.5 } })
+    expect(r.zoom?.presentation).toBe('loupe')
+    expect(r.zoom?.loupeOptions?.radius01).toBe(0.5)
+  })
+
+  it('grows the disc with the camera scale and keeps it inside the box', () => {
+    const zoom = { zoom: 2, loupeOptions: { ...LOUPE_DEFAULTS, radius01: 0.4 } }
+    const box = { width: 1000, height: 500 }
+    expect(loupeGeometry({ center: { x: 0.5, y: 0.5 }, scale: 1 }, zoom, box)).toBeNull()
+    const half = loupeGeometry({ center: { x: 0.5, y: 0.5 }, scale: 1.5 }, zoom, box)!
+    expect(half.r).toBeCloseTo(0.4 * 500 * 0.5)
+    expect(half.magnification).toBe(1.5)
+    const full = loupeGeometry({ center: { x: 0.02, y: 0.98 }, scale: 2 }, zoom, box)!
+    expect(full.r).toBe(200)
+    expect(full.cx).toBe(200)
+    expect(full.cy).toBe(300)
+    // past the target level the disc stops growing
+    expect(loupeGeometry({ center: { x: 0.5, y: 0.5 }, scale: 3 }, zoom, box)!.r).toBe(200)
+    // a disc wider than the box sits in the middle
+    expect(loupeGeometry({ center: { x: 0, y: 0 }, scale: 2 }, { zoom: 2, loupeOptions: { ...LOUPE_DEFAULTS, radius01: 0.75 } }, { width: 300, height: 1000 })!.cx).toBe(150)
   })
 })
