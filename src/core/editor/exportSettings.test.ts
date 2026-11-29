@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatExtension, formatSeconds, measuredRenderFps, outputSize, remainingSeconds, substitutePlaceholders, videoBitrate } from './exportSettings'
+import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatExtension, formatSeconds, measuredRenderFps, outputSize, remainingSeconds, substitutePlaceholders, videoBitrate, vp9Bitrate } from './exportSettings'
 
 describe('export settings', () => {
   it('parses with defaults', () => {
@@ -50,5 +50,17 @@ describe('ProRes (Export board)', () => {
     expect(e.bytes).toBeGreaterThan(260e6)
     expect(e.bytes).toBeLessThan(290e6)
     expect(estimateExport({ ...s, quality: 'web' }, 10_000, 16 / 9, 30).bytes).toBe(e.bytes)
+  })
+})
+
+describe('WebM', () => {
+  it('is a format with VP9 bitrates by quality and a matching estimate', () => {
+    expect(exportSettingsFrom({ format: 'webm' }).format).toBe('webm')
+    expect(formatExtension('webm')).toBe('webm')
+    expect(vp9Bitrate('web', 1920, 1080, 30)).toBe(4e6)
+    expect(vp9Bitrate('medium', 1920, 1080, 30)).toBe(8e6)
+    expect(vp9Bitrate('high', 3840, 2160, 60)).toBe(16e6 * 4 * 2)
+    const s = { ...defaultExportSettings, format: 'webm' as const, quality: 'medium' as const, height: 1080 as const, fps: 30 as const }
+    expect(estimateExport(s, 10_000, 16 / 9, 30).bytes).toBe(10e6)
   })
 })

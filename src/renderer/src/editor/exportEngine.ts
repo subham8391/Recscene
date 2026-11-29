@@ -7,6 +7,7 @@
  */
 import { GIFEncoder, applyPalette, quantize } from 'gifenc'
 import { Muxer, StreamTarget } from 'mp4-muxer'
+import { Muxer as WebmMuxer, StreamTarget as WebmStreamTarget } from 'webm-muxer'
 import { outputRatio } from '@core/editor/aspect'
 import { screenLayout, withAlpha } from '@core/editor/background'
 import { cameraAtRest, cameraStep, cameraViewport, cursorAt, targetViewport, type CursorSample } from '@core/editor/camera'
@@ -15,7 +16,7 @@ import { activeClickEffects, cursorAtRest, cursorBlurPx, cursorHotspot, cursorRo
 import { drawSprite } from './cursorSprites'
 import { frameByKey, layoutFrame } from '@core/editor/deviceFrames'
 import { screenBlurPx } from '@core/editor/camera'
-import { outputSize, videoBitrate, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
+import { outputSize, videoBitrate, vp9Bitrate, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
 import { isLoupe, loupeGeometry, zoomAt, type ZoomRange } from '@core/editor/zooms'
 import { drawLoupe } from './loupeDraw'
 import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
@@ -575,6 +576,54 @@ export async function runExport(
       progress('audio', frames)
       const mixed = await mixAudio(input, totalMs)
       if (mixed) await window.recscene.export.audio(job.id, toWav(mixed))
+    } else if (settings.format === 'webm') {
+      // VP9 video and Opus audio, both through WebCodecs, muxed in the renderer; the main process only writes the stream.
+      progress('audio', 0)
+      const mixed = await mixAudio(input, totalMs)
+      const muxer = new WebmMuxer({
+        target: new WebmStreamTarget({ onData: (chunk, position) => void window.recscene.export.chunk(job.id, chunk.buffer.slice(chunk.byteOffset, chunk.byteOffset + chunk.byteLength) as ArrayBuffer, position) }),
+        video: { codec: 'V_VP9', width: size.width, height: size.height, frameRate: settings.fps },
+        ...(mixed ? { audio: { codec: 'A_OPUS', numberOfChannels: mixed.numberOfChannels, sampleRate: mixed.sampleRate } } : {}),
+        type: 'webm'
+      })
+      const codec = 'vp09.00.10.08'
+      const bitrate = vp9Bitrate(settings.quality, size.width, size.height, settings.fps)
+      let encodeError: Error | null = null
+      const encoder = new VideoEncoder({ output: (chunk, meta) => muxer.addVideoChunk(chunk, meta), error: (e) => { encodeError = e } })
+      const support = await VideoEncoder.isConfigSupported({ codec, width: size.width, height: size.height, bitrate, framerate: settings.fps })
+      if (!support.supported) throw new Error('No VP9 encoder is available for WebM')
+      encoder.configure({ codec, width: size.width, height: size.height, bitrate, framerate: settings.fps, latencyMode: 'quality' })
+      if (mixed) {
+        const audioEncoder = new AudioEncoder({ output: (chunk, meta) => muxer.addAudioChunk(chunk, meta), error: (e) => { encodeError = e } })
+        audioEncoder.configure({ codec: 'opus', sampleRate: mixed.sampleRate, numberOfChannels: mixed.numberOfChannels, bitrate: 128_000 })
+        const step = Math.round(mixed.sampleRate / 50) // 20 ms packets
+        const planar = new Float32Array(step * mixed.numberOfChannels)
+        for (let at = 0; at < mixed.length; at += step) {
+          const n = Math.min(step, mixed.length - at)
+          for (let ch = 0; ch < mixed.numberOfChannels; ch += 1) mixed.copyFromChannel(planar.subarray(ch * n, ch * n + n), ch, at)
+          const data = new AudioData({ format: 'f32-planar', sampleRate: mixed.sampleRate, numberOfFrames: n, numberOfChannels: mixed.numberOfChannels, timestamp: Math.round((at / mixed.sampleRate) * 1e6), data: planar.subarray(0, n * mixed.numberOfChannels) })
+          audioEncoder.encode(data)
+          data.close()
+        }
+        await audioEncoder.flush()
+        audioEncoder.close()
+      }
+      for (let i = 0; i < frames; i += 1) {
+        if (signal.aborted) abort()
+        const outputMs = (i * 1000) / settings.fps
+        await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
+        if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        drawFrame(outputMs)
+        const frame = new VideoFrame(canvas, { timestamp: Math.round(outputMs * 1000), duration: Math.round(dt * 1000) })
+        encoder.encode(frame, { keyFrame: i % (settings.fps * 2) === 0 })
+        frame.close()
+        if (encodeError) throw encodeError
+        if (encoder.encodeQueueSize > 8) await new Promise((r) => setTimeout(r, 10))
+        progress('rendering', i + 1)
+      }
+      await encoder.flush()
+      encoder.close()
+      muxer.finalize()
     } else if (settings.format === 'prores') {
       // No ProRes in WebCodecs: raw BGRA frames go to the helper's AVAssetWriter through a pipe.
       await window.recscene.export.encodeStart(job.id, { width: size.width, height: size.height, fps: settings.fps })
