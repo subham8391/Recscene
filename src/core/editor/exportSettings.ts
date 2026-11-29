@@ -1,5 +1,5 @@
 /** Export settings (specs 233–237, 245) and the numbers the dialog shows (247). */
-export type ExportFormat = 'mp4' | 'gif'
+export type ExportFormat = 'mp4' | 'gif' | 'prores'
 export type ExportQuality = 'web' | 'medium' | 'high'
 /** `quick` saves straight into ~/Movies/Recscene without a dialog (specs 42–43). */
 export type ExportTarget = 'file' | 'clipboard' | 'link' | 'quick'
@@ -29,13 +29,21 @@ export const QUALITY_OPTIONS: { id: ExportQuality; label: string; description: s
 export function exportSettingsFrom(raw: unknown): ExportSettings {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<Record<keyof ExportSettings, unknown>>
   return {
-    format: r.format === 'gif' ? 'gif' : 'mp4',
+    format: r.format === 'gif' ? 'gif' : r.format === 'prores' ? 'prores' : 'mp4',
     height: (RESOLUTIONS as readonly number[]).includes(r.height as number) ? (r.height as ExportHeight) : defaultExportSettings.height,
     fps: (FRAME_RATES as readonly number[]).includes(r.fps as number) ? (r.fps as ExportFps) : defaultExportSettings.fps,
     quality: r.quality === 'web' || r.quality === 'medium' || r.quality === 'high' ? r.quality : defaultExportSettings.quality,
     gifDisableLoop: r.gifDisableLoop === true
   }
 }
+
+/** The file extension a format writes: ProRes goes in a QuickTime movie. */
+export function formatExtension(format: ExportFormat): string {
+  return format === 'prores' ? 'mov' : format
+}
+
+/** ProRes 422 HQ is about 220 Mbit/s at 1080p60 (Apple's white paper): bits per pixel per frame. */
+export const PRORES_BITS_PER_PIXEL_FRAME = 1.77
 
 /** Output pixel size for a height and ratio; both dimensions even for H.264. */
 export function outputSize(height: number, ratio: number): { width: number; height: number } {
@@ -68,7 +76,10 @@ export interface ExportEstimate {
 export function estimateExport(settings: ExportSettings, durationMs: number, ratio: number, renderFps = 20): ExportEstimate {
   const size = outputSize(settings.height, ratio)
   const frames = Math.max(1, Math.ceil((durationMs / 1000) * settings.fps))
-  const bytes = settings.format === 'gif' ? frames * size.width * size.height * 0.12 : (videoBitrate(settings.quality, size.width, size.height, settings.fps) / 8) * (durationMs / 1000)
+  const bytes =
+    settings.format === 'gif' ? frames * size.width * size.height * 0.12
+    : settings.format === 'prores' ? ((PRORES_BITS_PER_PIXEL_FRAME * size.width * size.height * settings.fps) / 8) * (durationMs / 1000)
+    : (videoBitrate(settings.quality, size.width, size.height, settings.fps) / 8) * (durationMs / 1000)
   return { frames, bytes: Math.round(bytes), seconds: Math.ceil(frames / renderFps) }
 }
 

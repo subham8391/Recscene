@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatSeconds, measuredRenderFps, outputSize, remainingSeconds, substitutePlaceholders, videoBitrate } from './exportSettings'
+import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatExtension, formatSeconds, measuredRenderFps, outputSize, remainingSeconds, substitutePlaceholders, videoBitrate } from './exportSettings'
 
 describe('export settings', () => {
   it('parses with defaults', () => {
@@ -34,5 +34,21 @@ describe('export settings', () => {
     expect(remainingSeconds({ phase: 'rendering', frame: 100, frames: 300, startedAt: 0 }, 10_000)).toBe(20)
     expect(remainingSeconds({ phase: 'rendering', frame: 0, frames: 300, startedAt: 0 }, 10_000)).toBeNull()
     expect(measuredRenderFps(300, 10_000)).toBe(30)
+  })
+})
+
+describe('ProRes (Export board)', () => {
+  it('is a format with its own extension and a size estimate from its fixed bitrate', () => {
+    expect(exportSettingsFrom({ format: 'prores' }).format).toBe('prores')
+    expect(exportSettingsFrom({ format: 'avi' }).format).toBe('mp4')
+    expect(formatExtension('prores')).toBe('mov')
+    expect(formatExtension('mp4')).toBe('mp4')
+    expect(formatExtension('gif')).toBe('gif')
+    const s = { ...defaultExportSettings, format: 'prores' as const, height: 1080 as const, fps: 60 as const }
+    const e = estimateExport(s, 10_000, 16 / 9, 30)
+    // 1080p60 for 10 s at about 220 Mbit/s is about 275 MB, whatever the quality says
+    expect(e.bytes).toBeGreaterThan(260e6)
+    expect(e.bytes).toBeLessThan(290e6)
+    expect(estimateExport({ ...s, quality: 'web' }, 10_000, 16 / 9, 30).bytes).toBe(e.bytes)
   })
 })

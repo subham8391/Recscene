@@ -575,6 +575,24 @@ export async function runExport(
       progress('audio', frames)
       const mixed = await mixAudio(input, totalMs)
       if (mixed) await window.recscene.export.audio(job.id, toWav(mixed))
+    } else if (settings.format === 'prores') {
+      // No ProRes in WebCodecs: raw BGRA frames go to the helper's AVAssetWriter through a pipe.
+      await window.recscene.export.encodeStart(job.id, { width: size.width, height: size.height, fps: settings.fps })
+      for (let i = 0; i < frames; i += 1) {
+        if (signal.aborted) abort()
+        const outputMs = (i * 1000) / settings.fps
+        await seekTo(video, outputToSource(input.clips, outputMs) / 1000)
+        if (camVideo) await seekTo(camVideo, cameraTimeMs(outputToSource(input.clips, outputMs), cfg) / 1000)
+        drawFrame(outputMs)
+        const img = ctx.getImageData(0, 0, size.width, size.height)
+        swizzleToBgra(img.data)
+        await window.recscene.export.frame(job.id, img.data.buffer as ArrayBuffer)
+        progress('rendering', i + 1)
+      }
+      await window.recscene.export.encodeFinish(job.id)
+      progress('audio', frames)
+      const mixed = await mixAudio(input, totalMs)
+      if (mixed) await window.recscene.export.audio(job.id, toWav(mixed))
     } else {
       const gif = GIFEncoder()
       const delay = Math.round(1000 / settings.fps)
@@ -610,5 +628,14 @@ export async function runExport(
   } finally {
     video.removeAttribute('src')
     video.load()
+  }
+}
+
+/** Canvas pixels are RGBA; CoreVideo's 32BGRA wants the red and blue bytes swapped. */
+export function swizzleToBgra(rgba: Uint8ClampedArray): void {
+  const u32 = new Uint32Array(rgba.buffer, rgba.byteOffset, rgba.byteLength >> 2)
+  for (let i = 0; i < u32.length; i += 1) {
+    const v = u32[i]!
+    u32[i] = (v & 0xff00ff00) | ((v & 0xff) << 16) | ((v >>> 16) & 0xff)
   }
 }
