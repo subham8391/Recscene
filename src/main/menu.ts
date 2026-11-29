@@ -18,6 +18,8 @@ export interface MenuActions {
   signedIn: boolean
   /** Sends an editor action id to the renderer (save, undo, toggles…). */
   editorAction: (id: string) => void
+  /** Spec 258: opens the mail app with a message to the team. */
+  sendFeedback: () => void
 }
 
 /** The application menu (specs 7, 33, 40, 63, 72, 74–78 live here; the rest is the standard macOS set). */
@@ -123,7 +125,7 @@ export function installMenu(actions: MenuActions): void {
       ]
     },
     { role: 'windowMenu' },
-    { role: 'help', submenu: [{ label: 'Shortcuts Guide', accelerator: 'CommandOrControl+/', click: send('shortcutsGuide') }, { label: 'Recscene Website', click: () => void shell.openExternal('https://recscene.app') }] }
+    { role: 'help', submenu: [{ label: 'Shortcuts Guide', accelerator: 'CommandOrControl+/', click: send('shortcutsGuide') }, { label: 'Recscene Website', click: () => void shell.openExternal('https://recscene.app') }, { type: 'separator' }, { label: 'Send Feedback…', click: () => actions.sendFeedback() }] }
   ])
   Menu.setApplicationMenu(menu)
 }

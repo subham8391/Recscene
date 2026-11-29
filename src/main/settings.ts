@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { join } from 'node:path'
 import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, nativeTheme, shell, systemPreferences } from 'electron'
+import { DEFAULT_SUPPORT_EMAIL, feedbackMailto } from '@core/feedback'
 import { defaultSettings, diagnosticsReport, effectiveGlobalShortcut, GLOBAL_SHORTCUTS, settingsFrom, shouldHideDock, toElectronAccelerator, type AppSettings, type SettingsTab } from '@core/settings'
 import type { Preferences } from './preferences'
 import type { RecordingService } from './recording'
@@ -47,6 +48,7 @@ export class SettingsService {
     ipcMain.handle('settings:reset', () => this.reset())
     ipcMain.handle('settings:copyDiagnostics', () => this.copyDiagnostics())
     ipcMain.handle('settings:checkForUpdates', () => this.checkForUpdates())
+    ipcMain.handle('settings:sendFeedback', () => this.sendFeedback())
     this.applyAll()
   }
 
@@ -54,9 +56,9 @@ export class SettingsService {
     return settingsFrom(this.prefs.all())
   }
 
-  private async snapshot(): Promise<AppSettings & { projectsFolder: string; presetsFolder: string; appVersion: string; appData: string; permissions: Record<string, string | boolean> }> {
+  private async snapshot(): Promise<AppSettings & { projectsFolder: string; presetsFolder: string; appVersion: string; appData: string; permissions: Record<string, string | boolean>; supportEmail: string }> {
     const permissions = await this.hooks.recording.permissions(false).catch(() => ({ screen: false, inputMonitoring: false, accessibility: false, microphone: 'notDetermined', camera: 'notDetermined' }))
-    return { ...this.current(), projectsFolder: this.hooks.projectsFolder(), presetsFolder: this.hooks.presetsFolder(), appVersion: app.getVersion(), appData: app.getPath('userData'), permissions: { ...permissions } }
+    return { ...this.current(), supportEmail: supportEmail(), projectsFolder: this.hooks.projectsFolder(), presetsFolder: this.hooks.presetsFolder(), appVersion: app.getVersion(), appData: app.getPath('userData'), permissions: { ...permissions } }
   }
 
   set(values: Partial<AppSettings>): AppSettings {
@@ -174,6 +176,12 @@ export class SettingsService {
     return report
   }
 
+  /** Spec 258: feedback is an email the user writes; nothing is sent by the app itself. */
+  async sendFeedback(): Promise<void> {
+    const model = await new Promise<string>((resolve) => execFile('sysctl', ['-n', 'hw.model'], (_e, out) => resolve((out || '').trim() || 'unknown')))
+    await shell.openExternal(feedbackMailto({ to: supportEmail(), appVersion: app.getVersion(), macOS: process.getSystemVersion(), model, arch: process.arch }))
+  }
+
   /** Specs 259–262 need signed builds and a release feed; until then the check says so. */
   private async checkForUpdates(): Promise<string> {
     const message = `You are using Recscene ${app.getVersion()}. Automatic updates arrive with signed builds; until then, new versions are on GitHub.`
@@ -184,4 +192,10 @@ export class SettingsService {
   static mediaStatus(kind: 'camera' | 'microphone'): string {
     return process.platform === 'darwin' ? systemPreferences.getMediaAccessStatus(kind) : 'granted'
   }
+}
+
+/** The team's address from the build (`.env`, `MAIN_VITE_SUPPORT_EMAIL`), or the default. */
+export function supportEmail(): string {
+  const env = import.meta.env as unknown as Record<string, string | undefined>
+  return env['MAIN_VITE_SUPPORT_EMAIL'] || DEFAULT_SUPPORT_EMAIL
 }
