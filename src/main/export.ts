@@ -33,7 +33,9 @@ export class ExportService {
   constructor(
     private readonly prefs: Preferences,
     private readonly client: () => CaptureClient,
-    private readonly mainWindow: () => BrowserWindow | null
+    private readonly mainWindow: () => BrowserWindow | null,
+    /** Spec 256: told when an export completes (format, length, target). */
+    private readonly onFinished: (settings: ExportSettings, durationMs: number | null, target: ExportTarget) => void = () => undefined
   ) {
     ipcMain.handle('export:settings', () => ({ last: this.prefs.get('exportSettings') ?? null, defaults: this.prefs.get('defaultExportSettings') ?? null }))
     ipcMain.handle('export:saveSettings', (_e, settings: ExportSettings, asDefault: boolean) => this.prefs.set(asDefault ? { exportSettings: settings, defaultExportSettings: settings } : { exportSettings: settings }))
@@ -161,6 +163,7 @@ export class ExportService {
     }
     await rm(j.dir, { recursive: true, force: true })
     this.jobs.delete(id)
+    this.onFinished(j.job.settings, durationMs, j.job.target)
     if (j.job.target === 'clipboard') {
       try {
         await clipboard.write([new ClipboardItem({ 'public.file-url': `file://${j.job.destination}`, 'text/plain': j.job.destination })])

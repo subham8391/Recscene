@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { analyticsSub } from '@core/analytics'
 import { ACTIONS, formatShortcut } from '@core/editor/actions'
 import { acceleratorFromEvent, EDITOR_SHORTCUT_IDS, effectiveGlobalShortcut, GLOBAL_SHORTCUTS, isValidEmail, RESET_CONFIRM, SETTINGS_TABS, shortcutConflict, TAB_LABELS, withOverrides, type AppSettings, type SettingsTab } from '@core/settings'
 import { AccountTab } from './AccountTab'
@@ -122,7 +123,7 @@ export function Settings(): React.JSX.Element {
             <Row label="Autosave project" sub="Every 30 seconds while editing."><Toggle value={s.autoSaveProject} onChange={(v) => set({ autoSaveProject: v })} /></Row>
             <Row label="Appearance" sub="Follows macOS, or force one mode."><Seg value={s.appearance} options={[{ v: 'system', l: 'System' }, { v: 'light', l: 'Light' }, { v: 'dark', l: 'Dark' }]} onChange={(v) => set({ appearance: v })} /></Row>
             <Row label="Seasonal snow" sub="Jingle all the way: 20 December to 5 January."><Toggle value={s.enableSnow} onChange={(v) => set({ enableSnow: v })} /></Row>
-            <Row label="Analytics" sub="Usage data only. Never the content of recordings. Nothing is sent in this build."><Toggle value={s.analyticsEnabled} onChange={(v) => set({ analyticsEnabled: v })} /></Row>
+            <Row label="Analytics" sub={analyticsSub(s.analyticsHost)}><Toggle value={s.analyticsEnabled} onChange={(v) => set({ analyticsEnabled: v })} /></Row>
             <h3>Permissions</h3>
             <p className="note">Before you can start recording, we need a few permissions. Allow opens the macOS pane; the status refreshes when this window comes back to the front.</p>
             {([['screen', 'Screen Recording', 'Everything.'], ['camera', 'Camera', 'Webcam track.'], ['microphone', 'Microphone', 'Voice track.'], ['inputMonitoring', 'Input Monitoring', 'Keystroke labels; clicks work without it.'], ['accessibility', 'Accessibility', 'Hiding desktop icons.']] as const).map(([k, l, sub]) => (

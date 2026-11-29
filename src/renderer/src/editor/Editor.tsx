@@ -506,6 +506,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const run = useCallback(
     (id: string): void => {
       const D = durationMs
+      // Spec 256: feature use is counted by action id; transport keys are too frequent to be a signal.
+      if (!/^(togglePlay|play|step|seek|frame)/.test(id)) void window.recscene.analytics.feature(id.split(':')[0] ?? id)
       switch (id) {
         case 'togglePlay': return setPb((p) => togglePlay(p, D))
         case 'playForwardOrIncreaseSpeed': return setPb((p) => playForwardOrIncreaseSpeed(p, D))

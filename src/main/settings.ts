@@ -15,6 +15,8 @@ export interface SettingsHooks {
   mainWindows: () => BrowserWindow[]
   projectsFolder: () => string
   presetsFolder: () => string
+  /** Spec 256: where analytics would go, for the Settings row. */
+  analyticsHost?: () => string | null
 }
 
 const PANES: Record<string, string> = {
@@ -57,9 +59,9 @@ export class SettingsService {
     return settingsFrom(this.prefs.all())
   }
 
-  private async snapshot(): Promise<AppSettings & { projectsFolder: string; presetsFolder: string; appVersion: string; appData: string; permissions: Record<string, string | boolean>; supportEmail: string }> {
+  private async snapshot(): Promise<AppSettings & { projectsFolder: string; presetsFolder: string; appVersion: string; appData: string; permissions: Record<string, string | boolean>; supportEmail: string; analyticsHost: string | null }> {
     const permissions = await this.hooks.recording.permissions(false).catch(() => ({ screen: false, inputMonitoring: false, accessibility: false, microphone: 'notDetermined', camera: 'notDetermined' }))
-    return { ...this.current(), supportEmail: supportEmail(), projectsFolder: this.hooks.projectsFolder(), presetsFolder: this.hooks.presetsFolder(), appVersion: app.getVersion(), appData: app.getPath('userData'), permissions: { ...permissions } }
+    return { ...this.current(), supportEmail: supportEmail(), analyticsHost: this.hooks.analyticsHost?.() ?? null, projectsFolder: this.hooks.projectsFolder(), presetsFolder: this.hooks.presetsFolder(), appVersion: app.getVersion(), appData: app.getPath('userData'), permissions: { ...permissions } }
   }
 
   set(values: Partial<AppSettings>): AppSettings {
