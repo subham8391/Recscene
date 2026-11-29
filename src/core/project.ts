@@ -27,7 +27,7 @@ export interface KeyEvent {
 export type { ZoomRange } from './editor/zooms'
 
 import { defaultClip, type Clip } from './editor/clips'
-import type { ZoomRange } from './editor/zooms'
+import { normaliseZoom, type ZoomRange } from './editor/zooms'
 import { defaultCursorConfig, type CursorConfig } from './editor/cursor'
 import { defaultBackgroundConfig, type BackgroundConfig } from './editor/background'
 import { defaultCameraConfig, type CameraConfig, type CameraLayout } from './editor/cameraLayout'
@@ -117,7 +117,7 @@ export function normaliseProject(raw: unknown): Project {
     meta: { recordingFlags: Array.isArray(r.meta?.recordingFlags) ? r.meta.recordingFlags.filter((n): n is number => typeof n === 'number') : [] },
     config: { ...defaultProjectConfig, ...(typeof r.config === 'object' && r.config ? r.config : {}) },
     recording: { ...recording, clicks: recording.clicks ?? [], keys: recording.keys ?? [] },
-    zooms: Array.isArray(r.zooms) ? r.zooms : [],
+    zooms: Array.isArray(r.zooms) ? r.zooms.map(normaliseZoom) : [],
     layouts: Array.isArray(r.layouts) ? r.layouts : [],
     masks: Array.isArray(r.masks) ? r.masks : [],
     transcript: r.transcript && typeof r.transcript === 'object' && Array.isArray(r.transcript.words) ? r.transcript : null,

@@ -3,7 +3,7 @@
  * and how far it is zoomed at a moment, and the spring that moves it there.
  */
 import type { Point } from '../project'
-import { zoomAt, type ZoomRange } from './zooms'
+import { isLoupe, zoomAt, type ZoomRange } from './zooms'
 
 export interface CursorSample {
   timeMs: number
@@ -67,6 +67,8 @@ export function targetViewport(timeMs: number, zooms: readonly ZoomRange[], curs
   const z = zoomAt(zooms, timeMs)
   if (!z || z.zoom <= 1) return { center: { x: 0.5, y: 0.5 }, scale: 1 }
   const raw = z.type === 'manual' ? z.manualTargetPoint : cursor(timeMs)
+  // Spec 283: a loupe sits where the target is; the disc itself stays inside the frame (loupeGeometry).
+  if (isLoupe(z)) return { center: { x: Math.min(1, Math.max(0, raw.x)), y: Math.min(1, Math.max(0, raw.y)) }, scale: z.zoom }
   return { center: clampCenter(raw, z.zoom, z.type === 'manual' ? 0 : z.snapToEdgesRatio), scale: z.zoom }
 }
 

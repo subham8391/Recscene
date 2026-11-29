@@ -25,7 +25,7 @@ import {
   type TypingGroup
 } from '@core/editor/clips'
 import { applyCropAspect, cropFromFractions, cropToFractions } from '@core/editor/crop'
-import { addZoomAt, automaticZooms, duplicateZoom, removeZoom, setAllDisabled, splitZoom, stepZoomLevel, updateZoom, zoomSettings, type ZoomRange, type ZoomSettings } from '@core/editor/zooms'
+import { addZoomAt, automaticZooms, duplicateZoom, removeZoom, setAllDisabled, splitZoom, stepZoomLevel, updateZoom, zoomSettings, type ZoomRange, type ZoomSettings, isLoupe, type ZoomStyle } from '@core/editor/zooms'
 import { addMaskAt, applyOpacityToAll, disableAllMasks, maskAt, maskSettings, nudgeRegion, pasteMaskSettings, removeMask, splitMask, updateMask, type Mask, type MaskSettings, type MaskType } from '@core/editor/masks'
 import { addLayoutAt, applyCameraSizeToAll, layoutAt, layoutSettings, pasteLayoutSettings, removeLayout, splitLayout, stepPosition, updateLayout, type CameraLayout, type LayoutSettings, type LayoutType, type MoveDirection } from '@core/editor/cameraLayout'
 import { appPrefsFrom } from '@core/appPrefs'
@@ -131,6 +131,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [draftZooms, setDraftZooms] = useState<ZoomRange[] | null>(null)
   const [zoomClipboard, setZoomClipboard] = useState<ZoomSettings | null>(null)
   const [defaultZoomLevel, setDefaultZoomLevel] = useState(2)
+  /** Spec 283: the style of the last edited zoom, reused for new ones. */
+  const [zoomStyle, setZoomStyle] = useState<ZoomStyle>({})
   const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(null)
   const [draftLayouts, setDraftLayouts] = useState<CameraLayout[] | null>(null)
   const [layoutClipboard, setLayoutClipboard] = useState<LayoutSettings | null>(null)
@@ -398,7 +400,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     void window.recscene.prefs.set({ defaultZoomLevel: level })
   }
   const addZoom = (sourceMsAt: number, type: 'follow-click-groups' | 'manual' = 'follow-click-groups'): void => {
-    const r = addZoomAt(zooms, sourceMsAt, sourceDurationMs, defaultZoomLevel, type)
+    const r = addZoomAt(zooms, sourceMsAt, sourceDurationMs, defaultZoomLevel, type, undefined, zoomStyle)
     if (r.error) return notify(r.error)
     setZooms(r.zooms)
     setSelectedClipId(null)
@@ -496,6 +498,12 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         case 'addManualZoom': return addZoom(outputToSource(clips, pb.timeMs), 'manual')
         case 'duplicateZoom': return selectedZoom ? setZooms(duplicateZoom(zooms, selectedZoom.id, sourceDurationMs)) : undefined
         case 'toggleZoomDisabled': return selectedZoom ? setZooms(updateZoom(zooms, selectedZoom.id, { isDisabled: !selectedZoom.isDisabled })) : undefined
+        case 'toggleZoomLoupe': {
+          if (!selectedZoom) return
+          const presentation = isLoupe(selectedZoom) ? 'screen' : 'loupe'
+          setZoomStyle((s) => ({ ...s, presentation }))
+          return setZooms(updateZoom(zooms, selectedZoom.id, { presentation }))
+        }
         case 'disableAllZooms': return setZooms(setAllDisabled(zooms, true))
         case 'enableAllZooms': return setZooms(setAllDisabled(zooms, false))
         case 'applyZoomLevelToAll':
@@ -736,7 +744,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const panelSubtitle = panel === 'cursor' ? 'whole project' : panel === 'camera' ? (hasCamera ? 'default layout' : 'no camera recorded') : panel === 'shortcuts' ? `${project.recording.keys.length} pressed${hiddenShortcutCount ? ` · ${hiddenShortcutCount} hidden` : ''}` : panel === 'captions' && project.transcript ? `${languageName(project.transcript.language)} · ${cues.length} cues` : null
   // The stage badge (Main board): what the inspector is editing, in one line over the preview.
   const badge: { color: string; text: string } | null = selectedZoom
-    ? { color: 'var(--zoom)', text: `Zoom ${selectedZoomIndex + 1} · ${isAutoType(selectedZoom.type) ? 'Auto' : 'Manual'} · ${Math.round(selectedZoom.zoom * 100)}%` }
+    ? { color: 'var(--zoom)', text: `Zoom ${selectedZoomIndex + 1} · ${isAutoType(selectedZoom.type) ? 'Auto' : 'Manual'} · ${Math.round(selectedZoom.zoom * 100)}%${isLoupe(selectedZoom) ? ' · Loupe' : ''}` }
     : selectedLayout
       ? { color: 'var(--layout)', text: `Layout ${selectedLayoutIndex + 1} · ${LAYOUT_NAMES[selectedLayout.type]}` }
       : selectedMask
@@ -928,6 +936,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
                 onZooms={setZooms}
                 onConfig={(config) => edit({ ...project, config })}
                 onDefaultLevel={setDefaultLevel}
+                onDefaultStyle={setZoomStyle}
                 onAction={run}
               />
             </>

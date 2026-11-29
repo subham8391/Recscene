@@ -4,7 +4,7 @@ import { clipOutputMs, outputOffsets, sourceToOutput, trimClip, trimmedMs, type 
 import { speedLabel } from '@core/editor/playback'
 import { panView, rulerTicks, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView, type TimelineView } from '@core/editor/timelineView'
 import { waveformBars } from '@core/editor/waveform'
-import { isAutoType, moveZoom, type ZoomRange } from '@core/editor/zooms'
+import { isAutoType, isLoupe, moveZoom, type ZoomRange } from '@core/editor/zooms'
 import { LAYOUT_NAMES, moveLayout, type CameraLayout } from '@core/editor/cameraLayout'
 import { maskLabel, moveMask, type Mask } from '@core/editor/masks'
 import { moveVoiceOver, VOICEOVER_EMPTY_TRACK, voiceOverLabel, type VoiceOver } from '@core/editor/voiceovers'
@@ -439,8 +439,8 @@ export function Timeline(props: Props): React.JSX.Element {
                 const b = atOutput(z.endMs)
                 if (a === null || b === null) return null
                 return (
-                  <div key={z.id} className={`tl__zi${z.isDisabled ? ' tl__zi--off' : ''}${z.id === selectedZoomId ? ' tl__zi--on' : ''}`} style={{ left: x(a), width: Math.max(2, x(b) - x(a)) }} onMouseDown={onZoomDown(z.id, 'move')} onClick={(e) => { e.stopPropagation(); if (!zoomDrag.current) onSelectZoom(z.id) }} title={`${isAutoType(z.type) ? 'Auto' : 'Manual'} · ${z.zoom.toFixed(2)}× · ${formatClock(z.endMs - z.startMs)}`}>
-                    <span className="tl__zi__label">{isAutoType(z.type) ? 'Auto' : 'Manual'} · {Math.round(z.zoom * 100)}%</span>
+                  <div key={z.id} className={`tl__zi${z.isDisabled ? ' tl__zi--off' : ''}${z.id === selectedZoomId ? ' tl__zi--on' : ''}`} style={{ left: x(a), width: Math.max(2, x(b) - x(a)) }} onMouseDown={onZoomDown(z.id, 'move')} onClick={(e) => { e.stopPropagation(); if (!zoomDrag.current) onSelectZoom(z.id) }} title={`${isLoupe(z) ? 'Glass Loupe zoom · ' : ''}${isAutoType(z.type) ? 'Auto' : 'Manual'} · ${z.zoom.toFixed(2)}× · ${formatClock(z.endMs - z.startMs)}`}>
+                    <span className="tl__zi__label">{isLoupe(z) ? 'Loupe · ' : ''}{isAutoType(z.type) ? 'Auto' : 'Manual'} · {Math.round(z.zoom * 100)}%</span>
                     <span className="tl__handle tl__handle--start" onMouseDown={onZoomDown(z.id, 'start')} />
                     <span className="tl__handle tl__handle--end" onMouseDown={onZoomDown(z.id, 'end')} />
                   </div>
