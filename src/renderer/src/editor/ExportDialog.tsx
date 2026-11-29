@@ -28,6 +28,7 @@ const QUALITY_COPY: Record<string, { name: string; sub: string }> = {
 const FORMATS: { id: ExportSettings['format']; name: string; sub: string }[] = [
   { id: 'mp4', name: 'MP4', sub: 'H.264 · plays everywhere' },
   { id: 'gif', name: 'GIF', sub: 'Plays once · large' },
+  { id: 'webm', name: 'WebM', sub: 'VP9 · for the web' },
   { id: 'prores', name: 'ProRes', sub: '422 HQ · for editing' }
 ]
 
@@ -117,7 +118,7 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
   const estimate = estimateExport(settings, durationMs, ratio, renderFps)
   const isGif = settings.format === 'gif'
   const isProRes = settings.format === 'prores'
-  const outputLine = isGif ? `GIF · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : isProRes ? `ProRes 422 HQ · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : `MP4 · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}`
+  const outputLine = isGif ? `GIF · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : settings.format === 'webm' ? `WebM · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}` : isProRes ? `ProRes 422 HQ · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : `MP4 · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}`
   const showing = progress && progress.phase !== 'cancelled' ? progress : null
   const pct = showing ? Math.round((showing.frame / Math.max(1, showing.frames)) * 100) : 0
   const phaseLabel = showing ? (showing.phase === 'preparing' ? 'Preparing' : showing.phase === 'rendering' ? `Exporting · ${pct}%` : showing.phase === 'audio' ? 'Mixing audio' : showing.phase === 'finishing' ? 'Finishing' : showing.phase === 'done' ? 'Export completed' : 'Export failed') : ''
@@ -152,7 +153,7 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
 
           <section>
             <h3>Format</h3>
-            <div className="cards cards--3" role="radiogroup" aria-label="Export format">
+            <div className="cards cards--2" role="radiogroup" aria-label="Export format">
               {FORMATS.map((f) => (
                 <button key={f.id} type="button" role="radio" className="card-opt" aria-checked={settings.format === f.id} disabled={busy} onClick={() => update({ format: f.id })}><b>{f.name}</b><small>{f.sub}</small></button>
               ))}

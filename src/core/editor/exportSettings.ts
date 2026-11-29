@@ -1,5 +1,5 @@
 /** Export settings (specs 233–237, 245) and the numbers the dialog shows (247). */
-export type ExportFormat = 'mp4' | 'gif' | 'prores'
+export type ExportFormat = 'mp4' | 'gif' | 'prores' | 'webm'
 export type ExportQuality = 'web' | 'medium' | 'high'
 /** `quick` saves straight into ~/Movies/Recscene without a dialog (specs 42–43). */
 export type ExportTarget = 'file' | 'clipboard' | 'link' | 'quick'
@@ -29,7 +29,7 @@ export const QUALITY_OPTIONS: { id: ExportQuality; label: string; description: s
 export function exportSettingsFrom(raw: unknown): ExportSettings {
   const r = (typeof raw === 'object' && raw !== null ? raw : {}) as Partial<Record<keyof ExportSettings, unknown>>
   return {
-    format: r.format === 'gif' ? 'gif' : r.format === 'prores' ? 'prores' : 'mp4',
+    format: r.format === 'gif' ? 'gif' : r.format === 'prores' ? 'prores' : r.format === 'webm' ? 'webm' : 'mp4',
     height: (RESOLUTIONS as readonly number[]).includes(r.height as number) ? (r.height as ExportHeight) : defaultExportSettings.height,
     fps: (FRAME_RATES as readonly number[]).includes(r.fps as number) ? (r.fps as ExportFps) : defaultExportSettings.fps,
     quality: r.quality === 'web' || r.quality === 'medium' || r.quality === 'high' ? r.quality : defaultExportSettings.quality,
@@ -40,6 +40,12 @@ export function exportSettingsFrom(raw: unknown): ExportSettings {
 /** The file extension a format writes: ProRes goes in a QuickTime movie. */
 export function formatExtension(format: ExportFormat): string {
   return format === 'prores' ? 'mov' : format
+}
+
+/** VP9 bitrate in bits per second: 4 / 8 / 16 Mbit/s at 1080p30, scaled by pixels and frame rate. */
+export function vp9Bitrate(quality: ExportQuality, width: number, height: number, fps: number): number {
+  const base = quality === 'web' ? 4e6 : quality === 'medium' ? 8e6 : 16e6
+  return Math.round(base * ((width * height) / (1920 * 1080)) * Math.max(0.6, fps / 30))
 }
 
 /** ProRes 422 HQ is about 220 Mbit/s at 1080p60 (Apple's white paper): bits per pixel per frame. */
@@ -79,6 +85,7 @@ export function estimateExport(settings: ExportSettings, durationMs: number, rat
   const bytes =
     settings.format === 'gif' ? frames * size.width * size.height * 0.12
     : settings.format === 'prores' ? ((PRORES_BITS_PER_PIXEL_FRAME * size.width * size.height * settings.fps) / 8) * (durationMs / 1000)
+    : settings.format === 'webm' ? (vp9Bitrate(settings.quality, size.width, size.height, settings.fps) / 8) * (durationMs / 1000)
     : (videoBitrate(settings.quality, size.width, size.height, settings.fps) / 8) * (durationMs / 1000)
   return { frames, bytes: Math.round(bytes), seconds: Math.ceil(frames / renderFps) }
 }
