@@ -182,6 +182,11 @@ export class CaptureClient extends EventEmitter {
     return this.send({ cmd: 'faces', path }, 'faces')
   }
 
+  /** Spec 285: writes a person matte of `path` as a grey movie at `output`. */
+  matte(path: string, output: string): Promise<Extract<HelperEvent, { event: 'matted' }>> {
+    return this.send({ cmd: 'matte', path, output }, 'matted')
+  }
+
   /** Encodes raw BGRA frames arriving on `pipe` as ProRes 422 HQ; resolves when the pipe closes and the movie is written. */
   encode(options: { pipe: string; width: number; height: number; fps: number; output: string }): Promise<Extract<HelperEvent, { event: 'encoded' }>> {
     return this.send({ cmd: 'encode', codec: 'prores422hq', ...options }, 'encoded')

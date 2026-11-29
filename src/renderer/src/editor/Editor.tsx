@@ -31,7 +31,7 @@ import { addLayoutAt, applyCameraSizeToAll, layoutAt, layoutSettings, pasteLayou
 import { appPrefsFrom } from '@core/appPrefs'
 import { canRedo, canUndo, createHistory, record, redo, undo } from '@core/editor/history'
 import { isAutoType } from '@core/editor/zooms'
-import { LAYOUT_NAMES } from '@core/editor/cameraLayout'
+import { LAYOUT_NAMES, usesCutout, WAIT_FOR_TASKS } from '@core/editor/cameraLayout'
 import { maskLabel } from '@core/editor/masks'
 import { languageName, fillerRangesAt } from '@core/editor/captions'
 import { AnimationPanel } from './AnimationPanel'
@@ -235,6 +235,18 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const selectedVoiceOver = voiceOvers.find((v) => v.id === selectedVoiceOverId) ?? null
   const selectedVoiceOverIndex = selectedVoiceOver ? voiceOvers.indexOf(selectedVoiceOver) : -1
   const voiceUrl = useCallback((file: string) => opened.media.screen.replace(/[^/]+$/, encodeURIComponent(file)), [opened.media.screen])
+  /** Spec 285: the person matte, asked for once a cutout layout is in play. */
+  const [matteError, setMatteError] = useState<string | null>(null)
+  const [matteFile, setMatteFile] = useState<string | null>(null)
+  const matteAsked = useRef(false)
+  const cutoutInUse = hasCamera && usesCutout(project.config, layouts)
+  const matteState: 'idle' | 'running' | 'ready' | 'failed' = matteFile ? 'ready' : matteError ? 'failed' : cutoutInUse ? 'running' : 'idle'
+  useEffect(() => {
+    if (!cutoutInUse || matteAsked.current) return
+    matteAsked.current = true
+    window.recscene.project.matte().then((file) => setMatteFile(file)).catch((e: unknown) => setMatteError((e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')))
+  }, [cutoutInUse])
+  const matteUrl = matteFile ? voiceUrl(matteFile) : null
   const shownProject = draftZooms || draftLayouts || draftMasks ? { ...project, zooms: draftZooms ?? project.zooms, layouts: draftLayouts ?? project.layouts, masks: draftMasks ?? project.masks } : project
   const durationMs = outputDurationMs(clips)
   const sourceMs = outputToSource(clips, preview ?? pb.timeMs)
@@ -731,7 +743,10 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           return void stage.current?.frameAsPng(2160).then((png) => window.recscene.project.copyFrame(png)).then(() => setSaved((s) => ({ ...s, toast: 'Current frame image copied to clipboard' }))).catch(() => setSaved((s) => ({ ...s, toast: 'Failed to copy current frame to clipboard' })))
         case 'exportFrame':
           return void stage.current?.frameAsPng(2160).then((png) => window.recscene.project.exportFrame(png, pb.timeMs))
-        case 'export': return void (setPb((p) => ({ ...p, playing: false })), setExporting(true))
+        case 'export': {
+          if (cutoutInUse && matteState !== 'ready') return notify(WAIT_FOR_TASKS)
+          return void (setPb((p) => ({ ...p, playing: false })), setExporting(true))
+        }
         case 'commandMenu': return setOverlay((o) => (o === 'command' ? null : 'command'))
         case 'shortcutsGuide': return setOverlay((o) => (o === 'guide' ? null : 'guide'))
         default:
@@ -880,6 +895,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         <Stage
           faces={wantFaces ? faces : []}
               lut={activeLut}
+              matteUrl={matteUrl}
               ref={stage}
           project={shownProject}
           cursor={opened.cursor}
@@ -1110,6 +1126,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               onAction={run}
                 onImportLut={importLut}
                 onLutStudio={() => setLutStudioOpen(true)}
+                matteState={matteState}
+                matteError={matteError}
             />
           ) : panel === 'captions' && transcriptEditing && project.transcript ? (
             <TranscriptEditor
@@ -1317,7 +1335,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
       {snowSeason && snowOn && <Snow paused={exporting} />}
       {exporting && (
         <ExportDialog
-          input={{ project, clips, sourceDurationMs, faces: wantFaces ? faces : [], lut: activeLut, screenUrl: opened.media.screen, micUrl: opened.media.mic, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
+          input={{ project, clips, sourceDurationMs, faces: wantFaces ? faces : [], lut: activeLut, matteUrl, screenUrl: opened.media.screen, micUrl: opened.media.mic, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
           durationMs={durationMs}
           aspect={aspect}
           counts={{ zooms: zooms.length, masks: masks.length, layouts: layouts.length }}

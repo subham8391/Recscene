@@ -3115,3 +3115,38 @@ select.input:focus-visible {
   height: 56px;
   border-radius: 8px;
 }
+
+/* Spec 285: the cutout layout shows the presenter without a box */
+.stage__cam[data-cutout='1'] {
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0 !important;
+}
+
+.stage__cam[data-cutout='1'] .stage__cam__video,
+.stage__cam__matte {
+  visibility: hidden;
+}
+
+.stage__cam__matte {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.stage__cam__cut {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  pointer-events: none;
+}
+
+.stage__cam[data-cutout='1'] .stage__cam__cut {
+  display: block;
+}
+
+.laypick__thumb--cutout span { left: 50%; bottom: 0; width: 12px; height: 14px; margin-left: -6px; border-radius: 6px 6px 0 0; }

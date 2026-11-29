@@ -17,8 +17,7 @@ import {
   positionCell,
   splitLayout,
   stepPosition,
-  type CameraLayout
-} from './cameraLayout'
+  type CameraLayout, LAYOUT_NAMES, cutoutEdges, usesCutout } from './cameraLayout'
 
 const layout = (over: Partial<CameraLayout>): CameraLayout => ({ id: 'l', sourceStartMs: 1000, sourceEndMs: 4000, type: 'only-camera', cameraSize: null, cameraPositionPoint: { x: 1, y: 1 }, isDisabled: false, ...over })
 
@@ -139,5 +138,38 @@ describe('transitions and delay', () => {
   it('shifts the camera time by the delay', () => {
     expect(cameraTimeMs(5000, { ...defaultCameraConfig, cameraDelayMs: 120 })).toBe(4880)
     expect(cameraTimeMs(50, { ...defaultCameraConfig, cameraDelayMs: 120 })).toBe(0)
+  })
+})
+
+describe('camera cutout layout (spec 285)', () => {
+  it('sits on the bottom edge in one of three slots, shrinks during zooms and has no corners', () => {
+    const frame = { width: 1920, height: 1080 }
+    const cameraFrame = { width: 1280, height: 720 }
+    const base = { frame, cameraFrame, type: 'cutout' as const, cameraSize: 0.5, config: defaultCameraConfig, zoomed: false, paddingRatio: 0 }
+    const right = placeCamera({ ...base, position: { x: 1, y: 1 } })
+    expect(right.camera?.x).toBeCloseTo(1920 - 57.6 - 960)
+    expect(right.camera?.y).toBe(540)
+    expect(right.camera?.width).toBe(960)
+    expect(right.camera?.height).toBe(540)
+    expect(right.radius).toBe(0)
+    expect(right.screen.width).toBe(1920)
+    const centre = placeCamera({ ...base, position: { x: 0.5, y: 1 } })
+    expect(centre.camera?.x).toBeCloseTo(480)
+    const left = placeCamera({ ...base, position: { x: 0, y: 1 } })
+    expect(left.camera?.x).toBeCloseTo(57.6)
+    const zoomed = placeCamera({ ...base, position: { x: 1, y: 1 }, zoomed: true })
+    expect(zoomed.camera?.height).toBeCloseTo(540 * 0.7)
+    expect(LAYOUT_NAMES.cutout).toBe('Camera cutout')
+  })
+})
+
+describe('cutout edges and use (spec 285)', () => {
+  it('scales the edge treatment with the box and knows when the matte is needed', () => {
+    expect(cutoutEdges({ cutoutEdgeFalloff01: 0.5, cutoutEdgeInsetPx: 4 }, 1080)).toEqual({ blurPx: 12, insetPx: 8 })
+    expect(cutoutEdges({ cutoutEdgeFalloff01: 2, cutoutEdgeInsetPx: 20 }, 540)).toEqual({ blurPx: 12, insetPx: 8 })
+    expect(usesCutout({ defaultLayout: { type: 'both', cameraSize: 0.3, cameraPositionPoint: { x: 1, y: 1 } } }, [])).toBe(false)
+    expect(usesCutout({ defaultLayout: { type: 'cutout', cameraSize: 0.3, cameraPositionPoint: { x: 1, y: 1 } } }, [])).toBe(true)
+    expect(usesCutout({ defaultLayout: { type: 'both', cameraSize: 0.3, cameraPositionPoint: { x: 1, y: 1 } } }, [{ type: 'cutout', isDisabled: true }])).toBe(false)
+    expect(usesCutout({ defaultLayout: { type: 'both', cameraSize: 0.3, cameraPositionPoint: { x: 1, y: 1 } } }, [{ type: 'cutout', isDisabled: false }])).toBe(true)
   })
 })

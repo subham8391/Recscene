@@ -1,6 +1,10 @@
 import {
   CAMERA_SIZE_MAX,
   CAMERA_SIZE_MIN,
+  CUTOUT_EDGE_INSET_MAX,
+  CUTOUT_NEEDS_ARM,
+  CUTOUT_POSITIONS,
+  CUTOUT_TASK,
   cellPoint,
   ENABLE_CAMERA_QUESTION,
   LAYOUT_HELP,
@@ -22,9 +26,19 @@ import { CAMERA_LOOKS, lookFilter, sharpenLabel } from '@core/editor/looks'
 import { customLutName, isCustomLut } from '@core/editor/lut'
 import { clampSilenceMs, HIDE_SILENCE_DEFAULT_MS, HIDE_SILENCE_MAX_MS, HIDE_SILENCE_MIN_MS, NO_MIC_FOR_SILENCE, NO_SPEECH_FOUND } from '@core/editor/speech'
 
-const LAYOUT_TYPES: LayoutType[] = ['both', 'split', 'only-camera', 'only-screen']
+const LAYOUT_TYPES: LayoutType[] = ['both', 'split', 'cutout', 'only-camera', 'only-screen']
 /** Card labels from the Camera board; the long names stay on the timeline and in tooltips. */
-const SHORT_LAYOUT_NAMES: Record<LayoutType, string> = { both: 'Overlay', split: 'Split', 'only-camera': 'Fullscreen', 'only-screen': 'Hidden' }
+const SHORT_LAYOUT_NAMES: Record<LayoutType, string> = { both: 'Overlay', split: 'Split', cutout: 'Cutout', 'only-camera': 'Fullscreen', 'only-screen': 'Hidden' }
+
+/** Spec 285: the cutout's slot picker along the bottom edge. */
+function CutoutPosition({ value, onChange }: { value: Point01; onChange: (p: Point01) => void }): React.JSX.Element {
+  const slot = value.x <= 0.25 ? 0 : value.x >= 0.75 ? 1 : 0.5
+  return (
+    <div className="seg" role="group" aria-label="Camera position">
+      {CUTOUT_POSITIONS.map((p) => <button key={p.label} type="button" aria-pressed={slot === p.x} onClick={() => onChange({ x: p.x, y: 1 })}>{p.label}</button>)}
+    </div>
+  )
+}
 
 function PositionGrid({ value, onChange }: { value: Point01; onChange: (p: Point01) => void }): React.JSX.Element {
   const cell = positionCell(value)
@@ -67,10 +81,13 @@ interface PanelProps {
   onImportLut: () => void
   onLutStudio: () => void
   onAction: (id: string) => void
+  /** Spec 285: where the person matte stands. */
+  matteState: 'idle' | 'running' | 'ready' | 'failed'
+  matteError: string | null
 }
 
 /** The Camera inspector from the Camera board (specs 148–155, 160, 164, delay from 287). */
-export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, layouts, customPlaying, onConfig, onAction, onImportLut, onLutStudio }: PanelProps): React.JSX.Element {
+export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, layouts, customPlaying, onConfig, onAction, onImportLut, onLutStudio, matteState, matteError }: PanelProps): React.JSX.Element {
   if (!hasCamera) {
     return (
       <div className="panel-body">
@@ -118,6 +135,22 @@ export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, 
         </section>
       )}
 
+      {d.type === 'cutout' && (
+        <section className="sec">
+          <h3>Camera position</h3>
+          <CutoutPosition value={d.cameraPositionPoint} onChange={(cameraPositionPoint) => setDefault({ cameraPositionPoint })} />
+          <div className="hd"><h3>Camera size</h3><span>{Math.round(d.cameraSize * 100)}%</span></div>
+          <input type="range" min={CAMERA_SIZE_MIN} max={CAMERA_SIZE_MAX} step={0.01} value={d.cameraSize} aria-label="Camera size" onChange={(e) => setDefault({ cameraSize: Number(e.target.value) })} />
+          <div className="hd"><h3>Edge softness</h3><span>{Math.round(config.cutoutEdgeFalloff01 * 100)}%</span></div>
+          <input type="range" min={0} max={1} step={0.01} value={config.cutoutEdgeFalloff01} aria-label="Edge softness" onChange={(e) => onConfig({ cutoutEdgeFalloff01: Number(e.target.value) })} />
+          <div className="hd"><h3>Edge inset</h3><span>{config.cutoutEdgeInsetPx.toFixed(1)} px</span></div>
+          <input type="range" min={0} max={CUTOUT_EDGE_INSET_MAX} step={0.1} value={config.cutoutEdgeInsetPx} aria-label="Edge inset" onChange={(e) => onConfig({ cutoutEdgeInsetPx: Number(e.target.value) })} />
+          <p className="note">The edge settings are shared by every cutout layout in the project.</p>
+          {matteState === 'running' && <p className="note">{CUTOUT_TASK}… the webcam is read once on this Mac; the preview shows the plain camera until it is done.</p>}
+          {matteState === 'failed' && <p className="note note--warn">{matteError ?? CUTOUT_NEEDS_ARM}</p>}
+        </section>
+      )}
+
       {d.type === 'split' && (
         <section className="sec">
           <h3>Split ratio</h3>
@@ -128,7 +161,7 @@ export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, 
         </section>
       )}
 
-      {d.type !== 'both' && (
+      {d.type !== 'both' && d.type !== 'cutout' && (
         <section className="sec">
           <div className="hd"><h3>Roundness</h3><span>{Math.round(config.cameraRoundness * 100)}%</span></div>
           <input type="range" min={0} max={ROUNDNESS_MAX} step={0.01} value={config.cameraRoundness} aria-label="Roundness" onChange={(e) => onConfig({ cameraRoundness: Number(e.target.value) })} />
@@ -236,6 +269,14 @@ export function LayoutPanel({ config, layouts, layout, index, notPlaying, onLayo
         {notPlaying && <p className="note">This layout is not played on the timeline, so you may not see the changes you make.</p>}
         <p className="note">Keys 1, 2 and 3 set both, fullscreen and hide while a layout is selected.</p>
       </section>
+      {layout.type === 'cutout' && (
+        <section className="sec">
+          <h3>Camera position</h3>
+          <CutoutPosition value={layout.cameraPositionPoint} onChange={(cameraPositionPoint) => set({ cameraPositionPoint })} />
+          <label className="toggle"><span><b>Custom camera size</b><small>Used while this layout is active.</small></span><input type="checkbox" checked={custom} onChange={(e) => set({ cameraSize: e.target.checked ? config.defaultLayout.cameraSize : null })} /></label>
+          {custom && <input type="range" min={CAMERA_SIZE_MIN} max={CAMERA_SIZE_MAX} step={0.01} value={layout.cameraSize ?? config.defaultLayout.cameraSize} aria-label="Custom camera size" onChange={(e) => set({ cameraSize: Number(e.target.value) })} />}
+        </section>
+      )}
       {layout.type === 'both' && (
         <section className="sec">
           <div className="hd hd--grid"><h3>Position</h3><PositionGrid value={layout.cameraPositionPoint} onChange={(cameraPositionPoint) => set({ cameraPositionPoint })} /></div>

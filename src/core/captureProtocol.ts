@@ -86,6 +86,8 @@ export type HelperCommand =
   | { cmd: 'transcribe'; path: string; locale: string | null }
   /** Face tracking: find the largest face in a video at 5 fps. */
   | { cmd: 'faces'; path: string }
+  /** Spec 285: a person matte of a video, written as a grey movie with the same timing. */
+  | { cmd: 'matte'; path: string; output: string }
   | { cmd: 'speechLocales' }
 
 export interface Permissions {
@@ -121,11 +123,12 @@ export type HelperEvent =
   | { event: 'encoded'; output: string; durationMs: number; frames: number }
   | { event: 'transcribed'; language: string; words: { text: string; startMs: number; endMs: number }[] }
   | { event: 'faces'; samples: { timeMs: number; x: number; y: number; width: number; height: number }[] }
+  | { event: 'matted'; output: string; frames: number }
   | { event: 'speechLocales'; locales: string[] }
   | { event: 'warning'; message: string }
   | { event: 'error'; code: string; message: string }
 
-const EVENT_NAMES = new Set(['pong', 'permissions', 'targets', 'cameras', 'started', 'stopped', 'paused', 'resumed', 'marked', 'cancelled', 'probed', 'imported', 'muxed', 'encoded', 'transcribed', 'faces', 'speechLocales', 'warning', 'error'])
+const EVENT_NAMES = new Set(['pong', 'permissions', 'targets', 'cameras', 'started', 'stopped', 'paused', 'resumed', 'marked', 'cancelled', 'probed', 'imported', 'muxed', 'encoded', 'transcribed', 'faces', 'matted', 'speechLocales', 'warning', 'error'])
 
 /** Parses one stdout line. Returns null for blank lines and anything that is not a helper event. */
 export function parseHelperLine(line: string): HelperEvent | null {

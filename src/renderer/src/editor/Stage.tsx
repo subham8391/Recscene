@@ -6,7 +6,8 @@ import { cameraAtRest, cameraStep, cameraViewport, cursorAt, targetViewport, vie
 import { isLoupe, loupeGeometry, zoomAt, type ZoomRange } from '@core/editor/zooms'
 import { drawLoupe } from './loupeDraw'
 import { cropToView, faceAt, followFace, trackedCrop, type FaceSample } from '@core/editor/faceTrack'
-import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
+import { cameraMotionAtRest, cameraMotionStep, cameraTimeMs, cutoutEdges, effectiveLayout, motionBox, placeCamera, type CameraMotion } from '@core/editor/cameraLayout'
+import { drawCutout } from './cutoutDraw'
 import { activeMask, type MaskRegion } from '@core/editor/masks'
 import { applySilence, type TimeRange } from '@core/editor/speech'
 import { recordingHiddenAt, voiceOverPlayingAt, type VoiceOver } from '@core/editor/voiceovers'
@@ -40,6 +41,8 @@ interface Props {
   faces: FaceSample[]
   /** Spec 287: the custom .cube the project uses, parsed; null for built-in looks. */
   lut: Lut3D | null
+  /** Spec 285: the person matte movie, once the helper has written it. */
+  matteUrl: string | null
   screenUrl: string
   micUrl?: string
   /** Spec 8: the webcam track, drawn per the camera layouts (148–164). */
@@ -98,7 +101,7 @@ interface Props {
  * The preview canvas (spec 48): the output box in the project's aspect ratio
  * with the (cropped) recording contained inside. Effects arrive with their specs.
  */
-export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, faces, lut, screenUrl, micUrl, cameraUrl, sourceMs, playing, rate, audio: gains, micMode, musicUrl, outputMs, previewMaxHeight, cursor, cursorTypes, previewQuality, motionBlur, reelMode, silenceGaps, voiceOvers, clips, voiceUrl, transportSpeed, sourceDurationMs, clipState, clickSoundUrl, backgroundImageUrl, assetsUrl, selectedMaskId, onMaskRegionPreview, onMaskRegionCommit, onSelectMask, onDuration, onBox, children }, ref) {
+export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, faces, lut, matteUrl, screenUrl, micUrl, cameraUrl, sourceMs, playing, rate, audio: gains, micMode, musicUrl, outputMs, previewMaxHeight, cursor, cursorTypes, previewQuality, motionBlur, reelMode, silenceGaps, voiceOvers, clips, voiceUrl, transportSpeed, sourceDurationMs, clipState, clickSoundUrl, backgroundImageUrl, assetsUrl, selectedMaskId, onMaskRegionPreview, onMaskRegionCommit, onSelectMask, onDuration, onBox, children }, ref) {
   const live = useRef({ sourceMs, playing, rate, clipState, innerWidth: 0 })
   useEffect(() => {
     live.current = { ...live.current, sourceMs, playing, rate, clipState }
@@ -112,6 +115,8 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
   const [micPeak, setMicPeak] = useState<number | null>(null)
   const cameraLayer = useRef<HTMLDivElement>(null)
   const camVideo = useRef<HTMLVideoElement>(null)
+  const matteVideo = useRef<HTMLVideoElement>(null)
+  const cutCanvas = useRef<HTMLCanvasElement>(null)
   const camLayer = useRef<HTMLDivElement>(null)
   const camMotion = useRef<CameraMotion | null>(null)
   const followed = useRef<{ x: number; y: number } | null>(null)
@@ -120,10 +125,10 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
   /** The zoom the camera is animating from or to; decides how the preview presents it (spec 283). */
   const lastZoom = useRef<ZoomRange | null>(null)
   const loupeDrawn = useRef(false)
-  const latest = useRef({ sourceMs, faces, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, frame: { width: 0, height: 0 }, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', highQuality: previewQuality === 'high-quality', silenceGaps, recordingHidden: false })
+  const latest = useRef({ sourceMs, faces, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, frame: { width: 0, height: 0 }, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', highQuality: previewQuality === 'high-quality', silenceGaps, recordingHidden: false, camFilter: '' })
   const [size, setSize] = useState({ width: 0, height: 0 })
   useEffect(() => {
-    latest.current = { ...latest.current, sourceMs, faces, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', highQuality: previewQuality === 'high-quality', silenceGaps, recordingHidden: recordingHiddenAt(voiceOvers, clips, outputMs) }
+    latest.current = { ...latest.current, sourceMs, faces, zooms: project.zooms, spring: project.config.screenMovementSpring, cursor, config: project.config, layouts: project.layouts, cameraFrame: project.recording.camera ?? null, hasCamera: !!cameraUrl, blurOn: motionBlur && previewQuality === 'high-quality', highQuality: previewQuality === 'high-quality', silenceGaps, recordingHidden: recordingHiddenAt(voiceOvers, clips, outputMs), camFilter }
   })
 
   useLayoutEffect(() => {
@@ -140,13 +145,14 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
     const v = video.current
     const a = audio.current
     const c = camVideo.current
+    const mt = matteVideo.current
     if (!v) return
     const target = sourceMs / 1000
     const camTarget = cameraTimeMs(sourceMs, project.config) / 1000
     const forward = playing && rate > 0
-    for (const el of [v, a, c]) {
+    for (const el of [v, a, c, mt]) {
       if (!el) continue
-      const t = el === c ? camTarget : target
+      const t = el === c || el === mt ? camTarget : target
       if (forward) {
         el.playbackRate = Math.min(16, Math.max(0.0625, rate))
         if (Math.abs(el.currentTime - t) > 0.3) el.currentTime = t
@@ -335,9 +341,32 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
         lay.style.opacity = String(Math.max(0, Math.min(1, camMotion.current.alpha.value)))
         lay.style.borderRadius = `${radius}px`
         lay.style.visibility = b.width < 1 ? 'hidden' : 'visible'
+        // Spec 285: a cutout layout draws the webcam through its matte on a canvas instead of showing the video.
+        const cut = cutCanvas.current
+        const mv = matteVideo.current
+        const cvx = camVideo.current
+        const isCut = eff.type === 'cutout'
+        lay.dataset['cutout'] = isCut ? '1' : '0'
+        if (cut && isCut && mv && cvx && cvx.videoWidth > 0 && mv.videoWidth > 0 && b.width > 1) {
+          const dpr = window.devicePixelRatio || 1
+          const w = Math.round(b.width * dpr)
+          const h = Math.round(b.height * dpr)
+          if (cut.width !== w || cut.height !== h) { cut.width = w; cut.height = h }
+          const cctx = cut.getContext('2d')
+          if (cctx) {
+            cctx.setTransform(1, 0, 0, 1, 0, 0)
+            cctx.clearRect(0, 0, w, h)
+            const edges = cutoutEdges(config, h)
+            const face = config.enableFaceTracking && latest.current.faces.length ? faceAt(latest.current.faces, cameraTimeMs(ms, config)) : null
+            if (face) followed.current = followFace(followed.current, face, dt)
+            else followed.current = null
+            const crop = followed.current ? trackedCrop(placed!.crop, followed.current) : placed!.crop
+            drawCutout(cctx, cvx, mv, { width: cvx.videoWidth, height: cvx.videoHeight }, { width: mv.videoWidth, height: mv.videoHeight }, crop, { width: w, height: h }, { mirror: config.mirrorCamera, filter: latest.current.camFilter, blurPx: edges.blurPx, insetPx: edges.insetPx })
+          }
+        }
         // Face tracking: show a closer, moving part of the webcam frame so the face stays centred.
         const cv = camVideo.current
-        if (cv && placed) {
+        if (cv && placed && !isCut) {
           const face = config.enableFaceTracking && latest.current.faces.length ? faceAt(latest.current.faces, cameraTimeMs(ms, config)) : null
           if (face) {
             followed.current = followFace(followed.current, face, dt)
@@ -585,6 +614,8 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
         {cameraUrl && camRec && (
           <div ref={camLayer} className="stage__cam" data-layout={eff.type} style={{ visibility: 'hidden' }}>
             <video ref={camVideo} className={`stage__cam__video${project.config.mirrorCamera ? ' stage__cam__video--mirror' : ''}`} style={{ filter: camFilter || undefined }} src={cameraUrl} crossOrigin="anonymous" muted playsInline preload="auto" />
+            {matteUrl && <video ref={matteVideo} className="stage__cam__matte" src={matteUrl} crossOrigin="anonymous" muted playsInline preload="auto" />}
+            <canvas ref={cutCanvas} className="stage__cam__cut" aria-hidden="true" />
           </div>
         )}
         {micUrl && <audio ref={audio} src={micUrl} preload="auto" crossOrigin="anonymous" />}
