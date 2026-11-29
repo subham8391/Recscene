@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { initialView, keepVisible, panView, rulerTicks, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView } from './timelineView'
+import { cutTargetFromClasses, initialView, keepVisible, panView, rulerTicks, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView } from './timelineView'
 
 const D = 60_000
 
@@ -51,5 +51,16 @@ describe('timeline view', () => {
     expect(rulerTicks({ startMs: 0, visibleMs: 2000 })[1]?.label).toBe('0:0.25')
     expect(visibleLabel({ startMs: 0, visibleMs: 12_000 })).toBe('12 seconds visible')
     expect(visibleLabel({ startMs: 0, visibleMs: 90_000 })).toBe('1.5 minutes visible')
+  })
+})
+
+describe('beam cut target (spec 83)', () => {
+  it('cuts the chip under the pointer, or the clip on a bare row', () => {
+    expect(cutTargetFromClasses(['tl__zi', 'tl__zi--layout'])).toBe('layout')
+    expect(cutTargetFromClasses(['tl__zi', 'tl__zi--mask', 'tl__zi--on'])).toBe('mask')
+    expect(cutTargetFromClasses(['tl__zi'])).toBe('zoom')
+    expect(cutTargetFromClasses(['tl__zi', 'tl__zi--caption'])).toBe('clip')
+    expect(cutTargetFromClasses(['tl__clip'])).toBe('clip')
+    expect(cutTargetFromClasses(['tl__row'])).toBe('clip')
   })
 })

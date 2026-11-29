@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Icon } from './railIcons'
 import { clipOutputMs, outputOffsets, sourceToOutput, trimClip, trimmedMs, type Clip, type TypingGroup } from '@core/editor/clips'
 import { speedLabel } from '@core/editor/playback'
-import { panView, rulerTicks, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView, type TimelineView } from '@core/editor/timelineView'
+import { cutTargetFromClasses, panView, rulerTicks, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView, type CutTarget, type TimelineView } from '@core/editor/timelineView'
 import { waveformBars } from '@core/editor/waveform'
 import { isAutoType, isLoupe, moveZoom, type ZoomRange } from '@core/editor/zooms'
 import { LAYOUT_NAMES, moveLayout, type CameraLayout } from '@core/editor/cameraLayout'
@@ -88,6 +88,10 @@ interface Props {
   onToggleAudioScrubber: () => void
   /** Toolbar add buttons run editor actions at the playhead (Main board). */
   onAction: (id: string) => void
+  /** Spec 83 beam mode: the scissors tool is on, and a click cuts the item under the beam. */
+  splitMode: boolean
+  onSplitMode: (on: boolean) => void
+  onSplitAt: (outputMs: number, target: CutTarget) => void
 }
 
 const TRACKS: { id: TrackId; name: string; color: string; key: string; forced?: boolean }[] = [
@@ -101,7 +105,7 @@ const TRACKS: { id: TrackId; name: string; color: string; key: string; forced?: 
 
 /** The timeline (specs 50–51, 58–62, 80–87): toolbar, ruler, clips with trim handles, tracks, waveform, playhead. */
 export function Timeline(props: Props): React.JSX.Element {
-  const { project, clips, typing, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction } = props
+  const { project, clips, typing, splitMode, onSplitMode, onSplitAt, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction } = props
   const zoomDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: ZoomRange[]; moved: boolean } | null>(null)
   const layoutDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: CameraLayout[]; moved: boolean } | null>(null)
   const maskDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: Mask[]; moved: boolean } | null>(null)
@@ -163,6 +167,23 @@ export function Timeline(props: Props): React.JSX.Element {
       cancelled = true
     }
   }, [micUrl, showWaveform, smoothWaveform])
+
+  // Spec 83: ⌥ gives a temporary cut mode; Escape leaves the tool. The beam follows the pointer over the lane.
+  const [altHeld, setAltHeld] = useState(false)
+  const [beamMs, setBeamMs] = useState<number | null>(null)
+  const cutting = splitMode || altHeld
+  useEffect(() => {
+    const down = (e: KeyboardEvent): void => {
+      if (e.key === 'Alt') setAltHeld(true)
+      if (e.key === 'Escape' && splitMode) onSplitMode(false)
+    }
+    const up = (e: KeyboardEvent): void => { if (e.key === 'Alt') setAltHeld(false) }
+    const blur = (): void => setAltHeld(false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', blur)
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur) }
+  }, [splitMode, onSplitMode])
 
   const timeFromEvent = useCallback(
     (e: React.MouseEvent): number => {
@@ -357,8 +378,8 @@ export function Timeline(props: Props): React.JSX.Element {
   return (
     <section aria-label="Timeline" className={`tl${alwaysShowScrollbar ? ' tl--scrollbar' : ''}`}>
       <div className="tl__bar">
-        <button type="button" className="tl__tool tl__tool--on" aria-pressed="true" aria-label="Select tool" title="Select and drag items"><Icon name="cursor" size={16} /></button>
-        <button type="button" className="tl__tool" aria-label="Split at playhead" title="Split the clip at the playhead (C)" onClick={() => onAction('splitSliceAtCurrentTime')}><Icon name="scissors" size={16} /></button>
+        <button type="button" className={`tl__tool${cutting ? '' : ' tl__tool--on'}`} aria-pressed={!cutting} aria-label="Select tool" title="Select and drag items" onClick={() => onSplitMode(false)}><Icon name="cursor" size={16} /></button>
+        <button type="button" className={`tl__tool${cutting ? ' tl__tool--on' : ''}`} aria-pressed={cutting} aria-label="Split tool" title="Split where you click · hold ⌥ for one cut · C splits at the playhead" onClick={() => onSplitMode(!splitMode)}><Icon name="scissors" size={16} /></button>
         <span className="tl__sep" aria-hidden="true" />
         <button type="button" className="tl__add" style={{ color: 'var(--zoom)' }} title="Add a zoom at the playhead" onClick={() => onAction('addZoom')}><span>+</span>Zoom</button>
         {hasCamera && <button type="button" className="tl__add" style={{ color: 'var(--layout)' }} title="Add a camera layout at the playhead" onClick={() => onAction('addLayout')}><span>+</span>Layout</button>}
@@ -396,7 +417,14 @@ export function Timeline(props: Props): React.JSX.Element {
           ))}
           {wantBars && <div className="tl__name"><span className="tl__dot" style={{ background: 'var(--text3)' }} />Audio</div>}
         </div>
-        <div ref={lane} className="tl__lane" onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={() => { onMouseUp(); onPreview(null) }} onClick={(e) => { if (!drag.current) { onSeek(timeFromEvent(e)); if ((e.target as HTMLElement).classList.contains('tl__row') || (e.target as HTMLElement).classList.contains('tl__ruler')) onSelectClip(null) } }}>
+        <div
+          ref={lane}
+          className={`tl__lane${cutting ? ' tl__lane--cut' : ''}`}
+          onMouseMoveCapture={cutting ? (e) => setBeamMs(timeFromEvent(e)) : undefined}
+          onMouseDownCapture={cutting ? (e) => { e.stopPropagation(); e.preventDefault() } : undefined}
+          onClickCapture={cutting ? (e) => { e.stopPropagation(); e.preventDefault(); const el = e.target as HTMLElement; const chip = el.closest('.tl__zi, .tl__clip'); onSplitAt(timeFromEvent(e), cutTargetFromClasses(chip ? [...chip.classList] : [])) } : undefined}
+          onMouseMove={onMouseMove} onMouseUp={onMouseUp} onMouseLeave={() => { onMouseUp(); onPreview(null); setBeamMs(null) }} onClick={(e) => { if (!drag.current) { onSeek(timeFromEvent(e)); if ((e.target as HTMLElement).classList.contains('tl__row') || (e.target as HTMLElement).classList.contains('tl__ruler')) onSelectClip(null) } }}>
+          {cutting && beamMs !== null && <div className="tl__beam" style={{ left: pct(beamMs) }} aria-hidden="true"><span>{formatClock(beamMs)}</span></div>}
           <div className="tl__ruler">
             {ticks.map((t) => <span key={t.timeMs} className="tl__tick" style={{ left: pct(t.timeMs) }}>{t.label}</span>)}
             {markers.map((m, i) => { const o = atOutput(m.timeMs); return o === null ? null : <span key={`m${i}`} className="tl__marker" style={{ left: pct(o) }} title={`Marker ${formatClock(m.timeMs)}${m.label ? ` · ${m.label}` : ''}`} /> })}

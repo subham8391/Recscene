@@ -54,7 +54,7 @@ import {
   togglePlay,
   type PlaybackState
 } from '@core/editor/playback'
-import { initialView, keepVisible, zoomView, type TimelineView } from '@core/editor/timelineView'
+import { CUT_TOO_SHORT, initialView, keepVisible, zoomView, type TimelineView } from '@core/editor/timelineView'
 import type { Project } from '@core/project'
 import { agoLabel, formatTransport } from '@core/time'
 import type { OpenedProject } from '@core/projectFile'
@@ -133,6 +133,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [defaultZoomLevel, setDefaultZoomLevel] = useState(2)
   /** Spec 283: the style of the last edited zoom, reused for new ones. */
   const [zoomStyle, setZoomStyle] = useState<ZoomStyle>({})
+  /** Spec 83: the timeline's scissors tool. */
+  const [splitMode, setSplitMode] = useState(false)
   const [selectedLayoutId, setSelectedLayoutId] = useState<string | null>(null)
   const [draftLayouts, setDraftLayouts] = useState<CameraLayout[] | null>(null)
   const [layoutClipboard, setLayoutClipboard] = useState<LayoutSettings | null>(null)
@@ -498,6 +500,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         case 'addManualZoom': return addZoom(outputToSource(clips, pb.timeMs), 'manual')
         case 'duplicateZoom': return selectedZoom ? setZooms(duplicateZoom(zooms, selectedZoom.id, sourceDurationMs)) : undefined
         case 'toggleZoomDisabled': return selectedZoom ? setZooms(updateZoom(zooms, selectedZoom.id, { isDisabled: !selectedZoom.isDisabled })) : undefined
+        case 'toggleSplitMode': return setSplitMode((m) => !m)
         case 'toggleZoomLoupe': {
           if (!selectedZoom) return
           const presentation = isLoupe(selectedZoom) ? 'screen' : 'loupe'
@@ -1109,6 +1112,17 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           project={shownProject}
           clips={clips}
           typing={typing}
+          splitMode={splitMode}
+          onSplitMode={setSplitMode}
+          onSplitAt={(outputMs, target) => {
+            const ms = outputToSource(clips, outputMs)
+            const r = target === 'zoom' ? splitZoom(zooms, ms) : target === 'layout' ? splitLayout(layouts, ms) : target === 'mask' ? splitMask(masks, ms) : splitClip(clips, ms)
+            if (r.error) return notify(CUT_TOO_SHORT)
+            if ('zooms' in r) setZooms(r.zooms)
+            else if ('layouts' in r) setLayouts(r.layouts)
+            else if ('masks' in r) setMasks(r.masks)
+            else setClips(r.clips)
+          }}
           sourceDurationMs={sourceDurationMs}
           markers={opened.markers}
           durationMs={durationMs}

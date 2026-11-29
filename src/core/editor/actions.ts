@@ -28,6 +28,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'timelineZoomOut', label: 'Zoom out (timeline, or the selected zoom’s level)', group: 'Playback', shortcut: 'Cmd+-' },
   { id: 'toggleAudioScrubber', label: 'Enable audio scrubber (experimental)', group: 'Playback' },
   { id: 'splitSliceAtCurrentTime', label: 'Split slice at current time', group: 'Slice', shortcut: 'C' },
+  { id: 'toggleSplitMode', label: 'Toggle split tool (cut where you click)', group: 'Slice' },
   { id: 'removeSlice', label: 'Remove slice', group: 'Slice', shortcut: 'Backspace' },
   { id: 'rippleRemoveSlice', label: 'Remove slice before previous cut', group: 'Slice', shortcut: 'X' },
   { id: 'mergeWithPrevious', label: 'Merge with previous slice', group: 'Slice' },

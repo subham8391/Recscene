@@ -87,3 +87,16 @@ function rulerLabel(ms: number, stepMs: number): string {
 export function visibleLabel(v: TimelineView): string {
   return v.visibleMs >= 60_000 ? `${(v.visibleMs / 60_000).toFixed(1).replace(/\.0$/, '')} minutes visible` : `${Math.round(v.visibleMs / 1000)} seconds visible`
 }
+
+export type CutTarget = 'clip' | 'zoom' | 'layout' | 'mask'
+
+/** Spec 83 beam mode: the item under the click, from the chip's class names (a bare row cuts the clip). */
+export function cutTargetFromClasses(classes: readonly string[]): CutTarget {
+  if (classes.includes('tl__zi--layout')) return 'layout'
+  if (classes.includes('tl__zi--mask')) return 'mask'
+  if (classes.includes('tl__zi--voice') || classes.includes('tl__zi--caption') || classes.includes('tl__zi--shortcut')) return 'clip'
+  if (classes.includes('tl__zi')) return 'zoom'
+  return 'clip'
+}
+
+export const CUT_TOO_SHORT = "Can't cut item shorter than 0.1 s"
