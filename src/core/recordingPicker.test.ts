@@ -3,6 +3,9 @@ import {
   addSavedDimensions,
   applyAspect,
   cameraLabel,
+  cameraDenied,
+  cameraStatus,
+  CAMERA_PERMISSION_NEEDED,
   CAMERA_MISSING,
   selectedCamera,
   applySavedDimensions,
@@ -143,6 +146,21 @@ describe('camera choice (spec 8)', () => {
     expect(selectedCamera({ ...prefs, cameraDeviceId: null }, cams)).toEqual({ camera: cams[0], missing: false })
     expect(selectedCamera(prefs, [])).toEqual({ camera: null, missing: false })
     expect(cameraLabel(prefs, [])).toBe('No camera is connected')
+  })
+
+  it('says permission is needed when macOS refused the camera, and the status line says what will happen', () => {
+    const prefs = { ...defaultPickerPrefs, recordCamera: true, cameraDeviceId: 'b' }
+    expect(cameraLabel(prefs, cams, 'denied')).toBe(CAMERA_PERMISSION_NEEDED)
+    expect(cameraLabel(prefs, cams, 'restricted')).toBe(CAMERA_PERMISSION_NEEDED)
+    expect(cameraLabel(prefs, cams, 'granted')).toBe('Logitech Brio · 1080p')
+    expect(cameraLabel(prefs, cams, 'notDetermined')).toBe('Logitech Brio · 1080p')
+    expect(cameraLabel(defaultPickerPrefs, cams, 'denied')).toBe('Not recorded')
+    expect(cameraDenied('denied')).toBe(true)
+    expect(cameraDenied(undefined)).toBe(false)
+    expect(cameraStatus(prefs, cams, 'granted')).toBe('camera on')
+    expect(cameraStatus(prefs, cams, 'denied')).toBe('camera off · permission denied')
+    expect(cameraStatus(prefs, [], 'granted')).toBe('camera off · none connected')
+    expect(cameraStatus(defaultPickerPrefs, cams, 'granted')).toBe('camera off')
   })
 
   it('reads the camera preferences from disk', () => {

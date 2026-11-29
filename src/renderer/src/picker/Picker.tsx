@@ -6,7 +6,9 @@ import {
   applySavedDimensions,
   ASPECT_PRESETS,
   CAMERA_MISSING,
+  cameraDenied,
   cameraLabel,
+  cameraStatus,
   clampArea,
   COUNTDOWN_OPTIONS,
   countdownLabel,
@@ -314,12 +316,13 @@ export function Picker(): React.JSX.Element {
                 <span className={`device__thumb device__thumb--cam${prefs.webcamPreviewType === 'square' ? '' : ' device__thumb--wide'}`}>
                   {prefs.recordCamera && cameraChoice.camera ? <video ref={camThumb} className="device__cam" muted playsInline /> : null}
                 </span>
-                <span className="device__text"><span className="device__label">Camera</span><span className="device__value">{cameraLabel(prefs, state.cameras)}</span></span>
+                <span className="device__text"><span className="device__label">Camera</span><span className="device__value">{cameraLabel(prefs, state.cameras, permissions.camera)}</span></span>
               </button>
                 <button type="button" className="device__more" aria-label="Camera options" aria-haspopup="menu" aria-expanded={camOpen} onClick={(e) => { e.stopPropagation(); setCamOpen((o) => !o) }}>▾</button>
               {camOpen && (
                 <div role="menu" className="menu menu--mic menu--cam">
                   {state.cameras.length === 0 && <span className="muted menu__empty">No camera is connected</span>}
+                  {cameraDenied(permissions.camera) && <button type="button" className="menu__item" role="menuitem" onClick={() => void window.recscene.settings.openPane('camera')}>Allow the camera in System Settings…</button>}
                   {state.cameras.map((c) => (
                     <label key={c.id} className="menu__check">
                       <input type="radio" name="camera" checked={prefs.recordCamera && cameraChoice.camera?.id === c.id} onChange={() => { savePrefs({ cameraDeviceId: c.id }); if (!prefs.recordCamera) void toggleCamera() }} />
@@ -368,7 +371,7 @@ export function Picker(): React.JSX.Element {
           <div className="panel__foot">
             <span className="muted panel__status">
               Permissions: Screen {permissions.screen ? '✓' : '✗'} · Camera {permissions.camera === 'granted' ? '✓' : '○'} · Keystrokes {permissions.inputMonitoring ? '✓' : '✗'} · Mic {permissions.microphone === 'granted' ? '✓' : '○'}
-              <br />Free space {formatBytes(state.freeSpaceBytes)} · {prefs.recordMicrophone ? 'mic on' : 'mic off'} · {prefs.systemAudio === 'all' ? 'system audio on' : 'system audio off'}
+              <br />Free space {formatBytes(state.freeSpaceBytes)} · {prefs.recordMicrophone ? 'mic on' : 'mic off'} · {prefs.systemAudio === 'all' ? 'system audio on' : 'system audio off'} · {cameraStatus(prefs, state.cameras, permissions.camera)}
             </span>
             <span className="panel__spacer" />
             <button type="button" className="record" onClick={() => void record()} disabled={phase.kind === 'starting' || !permissions.screen}>

@@ -16,7 +16,9 @@ Order of work: bugs first, then the items in the order listed; blocked items las
 - **Acceptance:** no empty `.recscene` folders after a failed start (unit test on the recording service's start path with a failing helper stub); the picker error row shows the message; denial path records screen-only.
 - **Tests:** `src/core/recordingPicker.ts` state for the three permission states; main-process start ordering with a stubbed helper.
 
-## B2. "Area" project: editor duration 17:44 while the recording is 266 s
+## B2. "Area" project: editor duration 17:44 while the recording is 266 s — **Not a bug**
+
+- **Resolved 2026-11-29:** the project's first clip had been set to 0.25× speed; the transport total is the clips' output length, which is right. Issue closed.
 
 - **Issue:** [#46](https://github.com/subham8391/Recscene/issues/46)
 

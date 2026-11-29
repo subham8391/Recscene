@@ -119,12 +119,16 @@ export class Picker {
           : { kind: 'display' as const, id: request.displayId }
     if (request.source === 'area' && request.area) this.prefs.set({ lastArea: request.area })
     let cameraName: string | null = null
-    if (request.camera) {
-      if (!(await this.askCamera())) throw new Error('Recscene does not have permission to use your webcam')
-      const cameras = await this.recording.listCameras().catch(() => [])
-      cameraName = selectedCamera({ ...prefs, recordCamera: true, cameraDeviceId: request.camera }, cameras).camera?.name ?? null
+    let camera = request.camera
+    if (camera) {
+      // Spec 8: a refused camera is not a reason to lose the recording; the picker already shows "Permission needed".
+      if (!(await this.askCamera())) camera = null
     }
-    const result = await this.recording.start({ target, mic: request.mic, systemAudio: request.systemAudio, micAutoGain: request.micAutoGain, micEnhance: request.micEnhance, excludeProcessIds: [process.pid], ...(request.camera ? { camera: request.camera, cameraMaxHeight: request.cameraMaxHeight, cameraName } : {}) })
+    if (camera) {
+      const cameras = await this.recording.listCameras().catch(() => [])
+      cameraName = selectedCamera({ ...prefs, recordCamera: true, cameraDeviceId: camera }, cameras).camera?.name ?? null
+    }
+    const result = await this.recording.start({ target, mic: request.mic, systemAudio: request.systemAudio, micAutoGain: request.micAutoGain, micEnhance: request.micEnhance, excludeProcessIds: [process.pid], ...(camera ? { camera, cameraMaxHeight: request.cameraMaxHeight, cameraName } : {}) })
     if (request.source === 'area' && prefs.recordingAreaCover) this.becomeCover()
     else this.close()
     return result
