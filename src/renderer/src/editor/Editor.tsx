@@ -630,6 +630,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         case 'openSettings': return void window.recscene.settings.open()
         case 'checkForUpdates': return void window.recscene.settings.checkForUpdates()
         case 'openChangelog': return void window.recscene.settings.openChangelog()
+        case 'sendFeedback': return void window.recscene.settings.sendFeedback()
         case 'openAppDataFolder': return void window.recscene.settings.openAppData()
         case 'presets':
         case 'createPreset': return setPresetsOpen(true)

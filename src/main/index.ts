@@ -142,7 +142,8 @@ function refreshMenu(): void {
       projectsRoot,
       openSettings: (tab) => settings?.open(tab),
       signedIn: auth?.signedIn ?? false,
-      editorAction: (id) => mainWindow?.webContents.send('editor:action', id)
+      editorAction: (id) => mainWindow?.webContents.send('editor:action', id),
+      sendFeedback: () => void settings?.sendFeedback()
     })
   })
 }

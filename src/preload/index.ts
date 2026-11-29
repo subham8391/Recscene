@@ -14,7 +14,7 @@ import type { ProjectConfig } from '@core/project'
 import type { AppSettings, SettingsTab } from '@core/settings'
 import type { AccountState } from '@core/auth'
 
-export type SettingsSnapshot = AppSettings & { projectsFolder: string; presetsFolder: string; appVersion: string; appData: string; permissions: Record<string, string | boolean> }
+export type SettingsSnapshot = AppSettings & { projectsFolder: string; presetsFolder: string; appVersion: string; appData: string; permissions: Record<string, string | boolean>; supportEmail: string }
 
 export interface ProjectsFolder {
   path: string
@@ -68,7 +68,9 @@ const api = {
     openChangelog: (): Promise<void> => ipcRenderer.invoke('settings:openChangelog') as Promise<void>,
     reset: (): Promise<AppSettings> => ipcRenderer.invoke('settings:reset') as Promise<AppSettings>,
     copyDiagnostics: (): Promise<string> => ipcRenderer.invoke('settings:copyDiagnostics') as Promise<string>,
-    checkForUpdates: (): Promise<string> => ipcRenderer.invoke('settings:checkForUpdates') as Promise<string>
+    checkForUpdates: (): Promise<string> => ipcRenderer.invoke('settings:checkForUpdates') as Promise<string>,
+    /** Spec 258: opens the mail app with a message to the team. */
+    sendFeedback: (): Promise<void> => ipcRenderer.invoke('settings:sendFeedback') as Promise<void>
   },
   project: {
     current: (): Promise<OpenedProject | null> => ipcRenderer.invoke('project:current') as Promise<OpenedProject | null>,
