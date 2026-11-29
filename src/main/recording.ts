@@ -13,7 +13,7 @@ import { CaptureClient, resolveHelperPath } from './capture'
 import { removeIfEmpty } from './emptyFolder'
 import type { Preferences } from './preferences'
 
-export type RendererStartOptions = Omit<StartOptions, 'outputDir'> & { name?: string; cameraName?: string | null }
+export type RendererStartOptions = Omit<StartOptions, 'outputDir'> & { name?: string; cameraName?: string | null; device?: { name: string; model: string } }
 
 let projectsFolderPref: () => unknown = () => undefined
 
@@ -65,6 +65,11 @@ export class RecordingService extends EventEmitter {
   /** Spec 8. */
   listCameras(): ReturnType<CaptureClient['listCameras']> {
     return this.client.listCameras()
+  }
+
+  /** Spec 6. */
+  listDevices(): ReturnType<CaptureClient['listDevices']> {
+    return this.client.listDevices()
   }
 
   /** The camera being recorded right now (for the preview bubble), or null. */
@@ -204,6 +209,8 @@ export class RecordingService extends EventEmitter {
       screen: { width: current.width, height: current.height, file: basename(stopped.files.screen) },
       ...(stopped.files.mic ? { mic: { file: basename(stopped.files.mic) } } : {}),
       ...(camera ? { camera } : {}),
+      ...(current.options.device ? { device: current.options.device } : {}),
+      ...(stopped.files.deviceAudio ? { deviceAudio: { file: basename(stopped.files.deviceAudio) } } : {}),
       systemAudio: stopped.systemAudio ?? current.options.systemAudio ?? false,
       events,
       flags: current.session.flags

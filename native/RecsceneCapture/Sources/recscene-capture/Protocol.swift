@@ -7,6 +7,8 @@ enum CaptureTarget: Codable {
     case window(id: UInt32)
     /// A rectangle in points, relative to the top-left corner of the given display.
     case area(displayId: UInt32, x: Double, y: Double, width: Double, height: Double)
+    /// Spec 6: a USB-connected iPhone or iPad from the `devices` command.
+    case device(id: String)
 
     private enum CodingKeys: String, CodingKey { case kind, id, displayId, x, y, width, height }
 
@@ -15,6 +17,7 @@ enum CaptureTarget: Codable {
         switch try c.decode(String.self, forKey: .kind) {
         case "display": self = .display(id: try c.decode(UInt32.self, forKey: .id))
         case "window": self = .window(id: try c.decode(UInt32.self, forKey: .id))
+        case "device": self = .device(id: try c.decode(String.self, forKey: .id))
         case "area":
             self = .area(
                 displayId: try c.decode(UInt32.self, forKey: .displayId),
@@ -33,6 +36,8 @@ enum CaptureTarget: Codable {
             try c.encode("display", forKey: .kind); try c.encode(id, forKey: .id)
         case .window(let id):
             try c.encode("window", forKey: .kind); try c.encode(id, forKey: .id)
+        case .device(let id):
+            try c.encode("device", forKey: .kind); try c.encode(id, forKey: .id)
         case let .area(displayId, x, y, width, height):
             try c.encode("area", forKey: .kind)
             try c.encode(displayId, forKey: .displayId)
@@ -88,6 +93,8 @@ enum Command {
     case list
     /// Lists the webcams (spec 8).
     case cameras
+    /// Lists USB-connected iPhones and iPads (spec 6).
+    case devices
     case start(StartOptions)
     case stop
     case pause
@@ -120,6 +127,7 @@ enum Command {
         case "ping": return .ping
         case "list": return .list
         case "cameras": return .cameras
+        case "devices": return .devices
         case "stop": return .stop
         case "pause": return .pause
         case "resume": return .resume
@@ -241,6 +249,8 @@ struct StoppedFiles: Codable {
     var events: String
     var mic: String?
     var camera: String?
+    /// Spec 19: the iPhone or iPad's own audio, for device recordings.
+    var deviceAudio: String?
 }
 
 /// Everything the helper prints. `event` is the discriminator.
@@ -249,6 +259,7 @@ enum OutEvent: Encodable {
     case permissions(PermissionsInfo)
     case targets(displays: [DisplayInfo], windows: [WindowInfo], apps: [AppInfo])
     case cameras([CameraInfo])
+    case devices([DeviceInfo])
     case started(outputDir: String, width: Int, height: Int)
     case stopped(durationMs: Double, files: StoppedFiles, micOffsetMs: Double?, frames: Int, cameraWidth: Int?, cameraHeight: Int?, systemAudio: Bool)
     case paused(timeMs: Double)
@@ -269,7 +280,7 @@ enum OutEvent: Encodable {
     private enum CodingKeys: String, CodingKey {
         case event, version, screen, inputMonitoring, accessibility, microphone, displays, windows, outputDir, width, height
         case durationMs, files, micOffsetMs, frames, message, code, timeMs, kind, hasAudio, output, converted
-        case camera, cameras, cameraWidth, cameraHeight
+        case camera, cameras, cameraWidth, cameraHeight, devices
         case language, words, locales
         case apps, systemAudio, samples
     }
@@ -288,6 +299,8 @@ enum OutEvent: Encodable {
             try c.encode(p.camera, forKey: .camera)
         case .cameras(let list):
             try c.encode("cameras", forKey: .event); try c.encode(list, forKey: .cameras)
+        case .devices(let list):
+            try c.encode("devices", forKey: .event); try c.encode(list, forKey: .devices)
         case let .targets(displays, windows, apps):
             try c.encode("targets", forKey: .event)
             try c.encode(displays, forKey: .displays); try c.encode(windows, forKey: .windows); try c.encode(apps, forKey: .apps)

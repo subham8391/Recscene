@@ -50,6 +50,10 @@ export interface Recording {
   microphone?: { file: string }
   /** Spec 94: whether screen.mov carries a system-audio track; missing on older projects. */
   systemAudio?: boolean
+  /** Spec 6: the iPhone or iPad this project recorded, when it did. */
+  device?: { name: string; model: string }
+  /** Spec 19: the device's own audio track. */
+  deviceAudio?: { file: string }
   clicks: ClickEvent[]
   keys: KeyEvent[]
 }

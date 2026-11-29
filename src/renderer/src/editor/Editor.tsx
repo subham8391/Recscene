@@ -75,7 +75,7 @@ import { CaptionsPanel, TranscriptEditor } from './CaptionsPanel'
 import { PresetsPopover } from './PresetsPopover'
 import { applyPreset, type Preset } from '@core/editor/presets'
 import { buildCues, CUE_DEFAULTS, cutRanges, detectFillers, fillerRanges, GENERATING_TOAST, longPauses, ONE_LINE, REGENERATE_WARNING, replaceWordText, setWordsHidden, subtitleFile, tightenPause, timedCues, wordsRange, type SubtitleFormat } from '@core/editor/captions'
-import { backgroundSource, masterGain, micGain, musicGain, systemGain } from '@core/editor/audio'
+import { backgroundSource, deviceGain, masterGain, micGain, musicGain, systemGain } from '@core/editor/audio'
 import { silenceGaps as gapsOf, speechRanges, type TimeRange } from '@core/editor/speech'
 import { ENABLE_QUESTION, setAllHidden, setHidden, setHiddenForLabel, setKindDisabled, shortcutEvents } from '@core/editor/shortcuts'
 import { ClipPanel } from './ClipPanel'
@@ -915,6 +915,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           assetsUrl={opened.media.assets}
           screenUrl={opened.media.screen}
           micUrl={opened.media.mic}
+          deviceAudioUrl={opened.media.deviceAudio}
           cameraUrl={opened.media.camera}
           selectedMaskId={selectedMaskId}
           onMaskRegionPreview={(id, region) => setDraftMasks(updateMask(masks, id, { region }))}
@@ -923,7 +924,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           sourceMs={sourceMs}
           playing={pb.playing && preview === null && !cropping}
           rate={pb.speed * (currentClip?.speed ?? 1)}
-          audio={{ mic: (currentClip ? micGain(currentClip, project.config) : 0) * duck, system: (currentClip ? systemGain(currentClip, project.config) : 0) * duck, music: musicGain(project.config), master: masterGain(project.config) }}
+          audio={{ mic: (currentClip ? micGain(currentClip, project.config) : 0) * duck, system: (currentClip ? systemGain(currentClip, project.config) : 0) * duck, device: (currentClip ? deviceGain(currentClip, project.config) : 0) * duck, music: musicGain(project.config), master: masterGain(project.config) }}
           micMode={project.config.microphoneMode}
           musicUrl={musicUrl}
           outputMs={preview ?? pb.timeMs}
@@ -1048,6 +1049,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
                 sourceDurationMs={sourceDurationMs}
                 hasMic={!!opened.media.mic}
                 hasSystemAudio={project.recording.systemAudio !== false}
+                hasDeviceAudio={!!opened.media.deviceAudio}
                 typing={typing}
                 typingSpeed={prefs.typingPreferredSpeed}
                 onTypingSpeed={(speed) => setPrefs({ typingPreferredSpeed: speed })}
@@ -1186,6 +1188,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
             <AudioPanel
               config={project.config}
               hasMic={!!opened.media.mic}
+              hasDeviceAudio={!!opened.media.deviceAudio}
               voiceOverCount={voiceOvers.length}
               assetsUrl={opened.media.assets}
               libraryUrl={opened.media.library}
@@ -1335,7 +1338,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
       {snowSeason && snowOn && <Snow paused={exporting} />}
       {exporting && (
         <ExportDialog
-          input={{ project, clips, sourceDurationMs, faces: wantFaces ? faces : [], lut: activeLut, matteUrl, screenUrl: opened.media.screen, micUrl: opened.media.mic, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
+          input={{ project, clips, sourceDurationMs, faces: wantFaces ? faces : [], lut: activeLut, matteUrl, screenUrl: opened.media.screen, micUrl: opened.media.mic, deviceAudioUrl: opened.media.deviceAudio, cameraUrl: opened.media.camera, musicUrl, backgroundImageUrl: backgroundImage ? backgroundImageUrl : null, assetsUrl: opened.media.assets, cursor: opened.cursor, cursorTypes: opened.cursorTypes, silenceGaps, voiceUrl, projectName: project.name }}
           durationMs={durationMs}
           aspect={aspect}
           counts={{ zooms: zooms.length, masks: masks.length, layouts: layouts.length }}

@@ -1,6 +1,7 @@
+import type { CaptureTarget } from '@core/captureProtocol'
 import { statfs } from 'node:fs/promises'
 import { BrowserWindow, ipcMain, screen, systemPreferences } from 'electron'
-import { displayUnderPoint, pickerPrefsFrom, selectedCamera, type DisplayInfo, type PickerPrefs, type PickerState, type Rect, type RecordRequest } from '@core/recordingPicker'
+import { displayUnderPoint, pickerPrefsFrom, selectedCamera, type DisplayInfo, type PickerPrefs, type PickerState, type Rect, type RecordRequest, NO_DEVICE, PICK_DEVICE_FIRST, selectedDevice } from '@core/recordingPicker'
 import type { SpeakerNotes } from './notes'
 import type { Preferences } from './preferences'
 import type { RecordingService } from './recording'
@@ -91,11 +92,12 @@ export class Picker {
   private async state(): Promise<PickerState> {
     const primary = screen.getPrimaryDisplay()
     const displays: DisplayInfo[] = screen.getAllDisplays().map((d) => ({ id: d.id, bounds: d.bounds, scale: d.scaleFactor, isMain: d.id === primary.id }))
-    const [permissions, targets, free, cameras] = await Promise.all([
+    const [permissions, targets, free, cameras, devices] = await Promise.all([
       this.recording.permissions(false),
       this.recording.listTargets().catch(() => ({ displays: [], windows: [], apps: [] })),
       statfs(this.projectsRoot()).then((s) => s.bavail * s.bsize).catch(() => 0),
-      this.recording.listCameras().catch(() => [])
+      this.recording.listCameras().catch(() => []),
+      this.recording.listDevices().catch(() => [])
     ])
     const current = displayUnderPoint(displays, screen.getCursorScreenPoint())
     return {
@@ -106,18 +108,24 @@ export class Picker {
       prefs: this.pickerPrefs(),
       freeSpaceBytes: free,
       cameras,
-      apps: targets.apps ?? []
+      apps: targets.apps ?? [],
+      devices
     }
   }
 
   private async record(request: RecordRequest): Promise<{ projectDir: string }> {
     const prefs = this.pickerPrefs()
-    const target =
-      request.source === 'window' && request.windowId !== undefined
-        ? { kind: 'window' as const, id: request.windowId }
+    // Spec 6: a device source records the connected iPhone or iPad instead of a display.
+    const devices = request.source === 'device' ? await this.recording.listDevices().catch(() => []) : []
+    const device = request.source === 'device' ? selectedDevice(devices, request.deviceId ?? null) : null
+    if (request.source === 'device' && !device) throw new Error(devices.length === 0 ? NO_DEVICE : PICK_DEVICE_FIRST)
+    const target: CaptureTarget = device
+      ? { kind: 'device', id: device.id }
+      : request.source === 'window' && request.windowId !== undefined
+        ? { kind: 'window', id: request.windowId }
         : request.source === 'area' && request.area
           ? this.areaTarget(request.displayId, request.area)
-          : { kind: 'display' as const, id: request.displayId }
+          : { kind: 'display', id: request.displayId }
     if (request.source === 'area' && request.area) this.prefs.set({ lastArea: request.area })
     let cameraName: string | null = null
     let camera = request.camera
@@ -129,7 +137,7 @@ export class Picker {
       const cameras = await this.recording.listCameras().catch(() => [])
       cameraName = selectedCamera({ ...prefs, recordCamera: true, cameraDeviceId: camera }, cameras).camera?.name ?? null
     }
-    const result = await this.recording.start({ target, mic: request.mic, systemAudio: request.systemAudio, audioBundleIds: request.audioBundleIds, micAutoGain: request.micAutoGain, micEnhance: request.micEnhance, excludeProcessIds: [process.pid], ...(camera ? { camera, cameraMaxHeight: request.cameraMaxHeight, cameraName } : {}) })
+    const result = await this.recording.start({ target, mic: request.mic, systemAudio: request.systemAudio, audioBundleIds: request.audioBundleIds, micAutoGain: request.micAutoGain, micEnhance: request.micEnhance, excludeProcessIds: [process.pid], ...(camera ? { camera, cameraMaxHeight: request.cameraMaxHeight, cameraName } : {}), ...(device ? { device: { name: device.name, model: device.model } } : {}) })
     if (request.source === 'area' && prefs.recordingAreaCover) this.becomeCover()
     else this.close()
     return result

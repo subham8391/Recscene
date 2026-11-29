@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { backgroundLabel, backgroundSource, bundledName, clipAudible, defaultAudioConfig, improvesMicrophone, isAudioFile, libraryName, masterGain, MIC_MODES, micChain, micGain, musicGain, musicSegments, normaliseGain, systemGain } from './audio'
+import { backgroundLabel, backgroundSource, bundledName, clipAudible, defaultAudioConfig, improvesMicrophone, isAudioFile, libraryName, deviceGain, masterGain, MIC_MODES, micChain, micGain, musicGain, musicSegments, normaliseGain, systemGain } from './audio'
 import { defaultClip } from './clips'
 
 const clip = { ...defaultClip(10000), volume: 0.8, systemAudioVolume: 0.5 }
@@ -11,6 +11,11 @@ describe('mix gains (specs 213–215, 220, board)', () => {
     expect(systemGain(clip, { ...defaultAudioConfig, systemAudioVolume: 0.5 })).toBe(0.25)
     expect(systemGain(clip, { ...defaultAudioConfig, muteSystemAudio: true })).toBe(0)
     expect(masterGain({ ...defaultAudioConfig, audioVolume: 1.5 })).toBe(1)
+    // Specs 19, 95, 216: the device track follows the same rules; older clips without the field count as 1.
+    expect(deviceGain(clip, defaultAudioConfig)).toBe(1)
+    expect(deviceGain({ ...clip, externalDeviceAudioVolume: 0.5 }, { ...defaultAudioConfig, externalDeviceAudioVolume: 0.5 })).toBe(0.25)
+    expect(deviceGain(clip, { ...defaultAudioConfig, muteExternalDeviceAudio: true })).toBe(0)
+    expect(deviceGain({ ...clip, speed: 3 }, defaultAudioConfig)).toBe(0)
   })
 
   it('silences fast clips unless audio is kept above 2×', () => {

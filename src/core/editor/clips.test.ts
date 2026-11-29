@@ -116,7 +116,7 @@ describe('settings', () => {
     expect(applySpeedToAll(fast, fast[0]!.id).every((c) => c.speed === 3)).toBe(true)
     expect(isAudioMuted(fast[0]!)).toBe(true)
     expect(isAudioMuted({ ...one(), speed: 2 })).toBe(false)
-    expect(clipSettings(fast[0]!)).toEqual({ speed: 3, volume: 1, systemAudioVolume: 1, hideCursor: false, disableSmoothMouseMovement: false })
+    expect(clipSettings(fast[0]!)).toEqual({ speed: 3, volume: 1, systemAudioVolume: 1, externalDeviceAudioVolume: 1, hideCursor: false, disableSmoothMouseMovement: false })
   })
 
   it('resets everything to one clip', () => {

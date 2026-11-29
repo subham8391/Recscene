@@ -23,7 +23,15 @@ import {
   type PickerPrefs,
   type PickerState,
   type Rect,
-  type SourceKind
+  type SourceKind,
+  DEVICE_HINT,
+  DEVICE_NEEDS_CAMERA,
+  DEVICE_STEPS,
+  deviceErrorMessage,
+  deviceStatus,
+  NO_DEVICE,
+  PICK_DEVICE_FIRST,
+  selectedDevice
 } from '@core/recordingPicker'
 import { useCameraStream } from './useCameraStream'
 
@@ -33,7 +41,7 @@ const SOURCES: { id: SourceKind; name: string; d: string; hint: string }[] = [
   { id: 'display', name: 'Display', d: 'M3 5h18v12H3zM8 21h8M12 17v4', hint: 'Records this whole display, full-screen apps included. Open the picker on another display to record that one.' },
   { id: 'window', name: 'Window', d: 'M3 5h18v14H3zM3 9h18', hint: 'Pick a window from the list. It keeps being recorded if it moves. Full-screen apps: use Display.' },
   { id: 'area', name: 'Area', d: 'M4 4h4M16 4h4M4 20h4M16 20h4M4 4v4M4 16v4M20 4v4M20 16v4', hint: 'Drag on the desktop to draw the area, or type a size. Minimum 150 × 150 px.' },
-  { id: 'device', name: 'Device', d: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2', hint: 'iPhone and iPad recording over USB arrives with spec 6 in M2.' }
+  { id: 'device', name: 'Device', d: 'M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2', hint: DEVICE_HINT }
 ]
 
 type Corner = 'nw' | 'ne' | 'sw' | 'se'
@@ -48,6 +56,7 @@ export function Picker(): React.JSX.Element {
   const [prefs, setPrefs] = useState<PickerPrefs | null>(null)
   const [source, setSource] = useState<SourceKind>('display')
   const [windowId, setWindowId] = useState<number | null>(null)
+  const [deviceId, setDeviceId] = useState<string | null>(null)
   const [windowFilter, setWindowFilter] = useState('')
   const [area, setArea] = useState<Rect | null>(null)
   const [aspect, setAspect] = useState<number | null>(null)
@@ -100,7 +109,6 @@ export function Picker(): React.JSX.Element {
   }
 
   const pickSource = (id: SourceKind): void => {
-    if (id === 'device') return
     setSource(id)
     savePrefs({ source: id })
   }
@@ -116,6 +124,10 @@ export function Picker(): React.JSX.Element {
       setPhase({ kind: 'error', message: 'Pick a window first.' })
       return
     }
+    if (source === 'device' && !selectedDevice(state?.devices ?? [], deviceId)) {
+      setPhase({ kind: 'error', message: (state?.devices.length ?? 0) === 0 ? NO_DEVICE : PICK_DEVICE_FIRST })
+      return
+    }
     const ms = prefs.recordingCountdownDuration
     if (ms) setPhase({ kind: 'countdown', remainingMs: ms })
     else await start()
@@ -126,8 +138,9 @@ export function Picker(): React.JSX.Element {
     setPhase({ kind: 'starting' })
     try {
       await window.recscene.picker.record({
-        source: source === 'device' ? 'display' : source,
+        source,
         displayId: state.displayId,
+        ...(source === 'device' ? { deviceId: selectedDevice(state.devices, deviceId)?.id } : {}),
         ...(source === 'window' && windowId !== null ? { windowId } : {}),
         ...(source === 'area' && area ? { area } : {}),
         mic: prefs.recordMicrophone,
@@ -139,7 +152,7 @@ export function Picker(): React.JSX.Element {
         cameraMaxHeight: prefs.maximumWebcamHeight
       })
     } catch (e) {
-      setPhase({ kind: 'error', message: e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e) })
+      setPhase({ kind: 'error', message: deviceErrorMessage(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e), source) })
     }
   }
 
@@ -251,7 +264,7 @@ export function Picker(): React.JSX.Element {
 
           <div role="tablist" aria-label="Recording source" className="sources">
             {SOURCES.map((s) => (
-              <button key={s.id} type="button" role="tab" aria-selected={source === s.id} className="source" disabled={s.id === 'device'} onClick={() => pickSource(s.id)}>
+              <button key={s.id} type="button" role="tab" aria-selected={source === s.id} className="source" onClick={() => pickSource(s.id)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d={s.d} /></svg>
                 {s.name}
               </button>
@@ -284,6 +297,31 @@ export function Picker(): React.JSX.Element {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {source === 'device' && (
+            <div className="windows">
+              <ul className="windows__list" role="listbox" aria-label="Devices">
+                {state.devices.length === 0 && (
+                  <li className="windows__empty devices__empty">
+                    <b>{NO_DEVICE}</b>
+                    <ol className="devices__steps">{DEVICE_STEPS.map((s) => <li key={s}>{s}</li>)}</ol>
+                  </li>
+                )}
+                {state.devices.map((d) => {
+                  const on = selectedDevice(state.devices, deviceId)?.id === d.id
+                  return (
+                    <li key={d.id}>
+                      <button type="button" role="option" aria-selected={on} className={`window${on ? ' window--on' : ''}`} onClick={() => setDeviceId(d.id)}>
+                        <span className="window__app">{d.name}</span>
+                        <span className="muted">{/ipad/i.test(d.model) ? 'iPad' : 'iPhone'} · USB</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+              {permissions.camera !== 'granted' && <p className="note">{DEVICE_NEEDS_CAMERA}</p>}
             </div>
           )}
 
@@ -395,7 +433,7 @@ export function Picker(): React.JSX.Element {
           <div className="panel__foot">
             <span className="muted panel__status">
               Permissions: Screen {permissions.screen ? '✓' : '✗'} · Camera {permissions.camera === 'granted' ? '✓' : '○'} · Keystrokes {permissions.inputMonitoring ? '✓' : '✗'} · Mic {permissions.microphone === 'granted' ? '✓' : '○'}
-              <br />Free space {formatBytes(state.freeSpaceBytes)} · {prefs.recordMicrophone ? 'mic on' : 'mic off'} · {prefs.systemAudio === 'none' ? 'system audio off' : prefs.systemAudio === 'all' ? 'system audio on' : `system audio · ${systemAudioLabel(prefs, state.apps).toLowerCase()}`} · {cameraStatus(prefs, state.cameras, permissions.camera)}
+              <br />Free space {formatBytes(state.freeSpaceBytes)} · {prefs.recordMicrophone ? 'mic on' : 'mic off'} · {prefs.systemAudio === 'none' ? 'system audio off' : prefs.systemAudio === 'all' ? 'system audio on' : `system audio · ${systemAudioLabel(prefs, state.apps).toLowerCase()}`} · {cameraStatus(prefs, state.cameras, permissions.camera)}{source === 'device' ? ` · ${deviceStatus(state.devices, deviceId)}` : ''}
             </span>
             <span className="panel__spacer" />
             <button type="button" className="record" onClick={() => void record()} disabled={phase.kind === 'starting' || !permissions.screen}>

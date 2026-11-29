@@ -13,11 +13,13 @@ export interface Clip {
   /** 0–1 microphone gain for this clip. */
   volume: number
   systemAudioVolume: number
+  /** Spec 95: 0–1 gain for the iPhone or iPad audio of a device recording; missing on older clips (1). */
+  externalDeviceAudioVolume?: number
   hideCursor: boolean
   disableSmoothMouseMovement: boolean
 }
 
-export type ClipSettings = Pick<Clip, 'speed' | 'volume' | 'systemAudioVolume' | 'hideCursor' | 'disableSmoothMouseMovement'>
+export type ClipSettings = Pick<Clip, 'speed' | 'volume' | 'systemAudioVolume' | 'externalDeviceAudioVolume' | 'hideCursor' | 'disableSmoothMouseMovement'>
 
 export const MIN_CLIP_MS = 100
 export const AUDIO_MUTE_ABOVE_SPEED = 2
@@ -32,7 +34,7 @@ let counter = 0
 export const newClipId = (): string => `clip-${Date.now().toString(36)}-${(counter += 1)}`
 
 export function defaultClip(sourceDurationMs: number, id = newClipId()): Clip {
-  return { id, sourceStartMs: 0, sourceEndMs: Math.max(MIN_CLIP_MS, sourceDurationMs), speed: 1, volume: 1, systemAudioVolume: 1, hideCursor: false, disableSmoothMouseMovement: false }
+  return { id, sourceStartMs: 0, sourceEndMs: Math.max(MIN_CLIP_MS, sourceDurationMs), speed: 1, volume: 1, systemAudioVolume: 1, externalDeviceAudioVolume: 1, hideCursor: false, disableSmoothMouseMovement: false }
 }
 
 /** Spec 86: an empty list means one full-length clip. */
@@ -206,7 +208,7 @@ export const isAudioMuted = (c: Clip): boolean => c.speed > AUDIO_MUTE_ABOVE_SPE
 
 /** Spec 98. */
 export function clipSettings(c: Clip): ClipSettings {
-  return { speed: c.speed, volume: c.volume, systemAudioVolume: c.systemAudioVolume, hideCursor: c.hideCursor, disableSmoothMouseMovement: c.disableSmoothMouseMovement }
+  return { speed: c.speed, volume: c.volume, systemAudioVolume: c.systemAudioVolume, externalDeviceAudioVolume: c.externalDeviceAudioVolume ?? 1, hideCursor: c.hideCursor, disableSmoothMouseMovement: c.disableSmoothMouseMovement }
 }
 
 /** Spec 99. */

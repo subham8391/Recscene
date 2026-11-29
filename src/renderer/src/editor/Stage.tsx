@@ -45,6 +45,8 @@ interface Props {
   matteUrl: string | null
   screenUrl: string
   micUrl?: string
+  /** Spec 19: the iPhone or iPad's own audio of a device recording. */
+  deviceAudioUrl?: string
   /** Spec 8: the webcam track, drawn per the camera layouts (148–164). */
   cameraUrl?: string
   /** Source time of the frame to show. */
@@ -53,7 +55,7 @@ interface Props {
   /** Transport speed × clip speed. */
   rate: number
   /** Gains for the current moment (specs 213–220): microphone, system audio, background music, master. */
-  audio: { mic: number; system: number; music: number; master: number }
+  audio: { mic: number; system: number; device: number; music: number; master: number }
   /** Spec 217's mode for the microphone chain. */
   micMode: MicrophoneMode
   /** Background music url (specs 218–219), looping from project start in output time. */
@@ -101,7 +103,7 @@ interface Props {
  * The preview canvas (spec 48): the output box in the project's aspect ratio
  * with the (cropped) recording contained inside. Effects arrive with their specs.
  */
-export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, faces, lut, matteUrl, screenUrl, micUrl, cameraUrl, sourceMs, playing, rate, audio: gains, micMode, musicUrl, outputMs, previewMaxHeight, cursor, cursorTypes, previewQuality, motionBlur, reelMode, silenceGaps, voiceOvers, clips, voiceUrl, transportSpeed, sourceDurationMs, clipState, clickSoundUrl, backgroundImageUrl, assetsUrl, selectedMaskId, onMaskRegionPreview, onMaskRegionCommit, onSelectMask, onDuration, onBox, children }, ref) {
+export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, faces, lut, matteUrl, screenUrl, micUrl, deviceAudioUrl, cameraUrl, sourceMs, playing, rate, audio: gains, micMode, musicUrl, outputMs, previewMaxHeight, cursor, cursorTypes, previewQuality, motionBlur, reelMode, silenceGaps, voiceOvers, clips, voiceUrl, transportSpeed, sourceDurationMs, clipState, clickSoundUrl, backgroundImageUrl, assetsUrl, selectedMaskId, onMaskRegionPreview, onMaskRegionCommit, onSelectMask, onDuration, onBox, children }, ref) {
   const live = useRef({ sourceMs, playing, rate, clipState, innerWidth: 0 })
   useEffect(() => {
     live.current = { ...live.current, sourceMs, playing, rate, clipState }
@@ -109,6 +111,7 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
   const host = useRef<HTMLDivElement>(null)
   const video = useRef<HTMLVideoElement>(null)
   const audio = useRef<HTMLAudioElement>(null)
+  const deviceAudio = useRef<HTMLAudioElement>(null)
   const voices = useRef<Map<string, HTMLAudioElement>>(new Map())
   const music = useRef<HTMLAudioElement>(null)
   const graph = useRef<{ ctx: AudioContext; source: MediaElementAudioSourceNode; chainOut: AudioNode | null; volume: GainNode } | null>(null)
@@ -146,11 +149,12 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
     const a = audio.current
     const c = camVideo.current
     const mt = matteVideo.current
+    const da = deviceAudio.current
     if (!v) return
     const target = sourceMs / 1000
     const camTarget = cameraTimeMs(sourceMs, project.config) / 1000
     const forward = playing && rate > 0
-    for (const el of [v, a, c, mt]) {
+    for (const el of [v, a, c, mt, da]) {
       if (!el) continue
       const t = el === c || el === mt ? camTarget : target
       if (forward) {
@@ -172,6 +176,11 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
     const systemLevel = gains.system * gains.master
     v.volume = Math.max(0, Math.min(1, systemLevel))
     v.muted = systemLevel <= 0
+    if (da) {
+      const deviceLevel = hiddenRec ? 0 : gains.device * gains.master
+      da.volume = Math.max(0, Math.min(1, deviceLevel))
+      da.muted = deviceLevel <= 0
+    }
     const m = music.current
     if (m) {
       const musicLevel = gains.music * gains.master
@@ -619,6 +628,7 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
           </div>
         )}
         {micUrl && <audio ref={audio} src={micUrl} preload="auto" crossOrigin="anonymous" />}
+        {deviceAudioUrl && <audio ref={deviceAudio} src={deviceAudioUrl} preload="auto" crossOrigin="anonymous" />}
         {musicUrl && <audio ref={music} src={musicUrl} preload="auto" loop />}
       </div>
       {children}

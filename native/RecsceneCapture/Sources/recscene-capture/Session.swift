@@ -1,23 +1,56 @@
 import CoreMedia
 import Foundation
 
+/// What a Session needs from whatever writes screen.mov: the display recorder or a connected device (spec 6).
+protocol ScreenSource: AnyObject {
+    var width: Int { get }
+    var height: Int { get }
+    var frames: Int { get }
+    var recordsSystemAudio: Bool { get }
+    var onFirstFrame: ((CMTime) -> Void)? { get set }
+    var onStreamError: ((Error) -> Void)? { get set }
+    func start() async throws
+    func pause()
+    func resume()
+    func cancel() async
+    func stop() async throws -> Double
+}
+
+extension Recorder: ScreenSource {}
+
 /// One recording: the screen recorder, event recorder and optional microphone, plus the files they produce.
 final class Session {
     let outputDir: URL
-    private let recorder: Recorder
+    private let recorder: ScreenSource
     private let events: EventRecorder
+    /// Spec 6: a device recording has no clicks, cursor or keys to record.
+    private let recordsEvents: Bool
+    private let deviceRecorder: DeviceRecorder?
     private let microphone: Microphone?
     private let camera: Camera?
     private let clock = SessionClock()
 
     init(options: StartOptions) async throws {
-        let resolved = try await Targets.resolve(options.target, excludingProcessIds: options.excludeProcessIds, audioBundleIds: options.systemAudio ? options.audioBundleIds : [])
         outputDir = URL(fileURLWithPath: options.outputDir, isDirectory: true)
         try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
         let screenURL = outputDir.appendingPathComponent("screen.mov")
         try? FileManager.default.removeItem(at: screenURL)
-        recorder = try Recorder(resolved: resolved, options: options, outputURL: screenURL)
-        events = EventRecorder(region: resolved.region, clock: clock)
+        if case .device(let id) = options.target {
+            // Spec 6: a connected device is read through AVFoundation, which needs the camera permission.
+            let status = await Permissions.camera(request: true)
+            guard status == "granted" else { throw ProtocolError.permission("camera") }
+            let device = try DeviceRecorder(deviceId: id, outputDir: outputDir)
+            deviceRecorder = device
+            recorder = device
+            events = EventRecorder(region: .zero, clock: clock)
+            recordsEvents = false
+        } else {
+            let resolved = try await Targets.resolve(options.target, excludingProcessIds: options.excludeProcessIds, audioBundleIds: options.systemAudio ? options.audioBundleIds : [])
+            deviceRecorder = nil
+            recorder = try Recorder(resolved: resolved, options: options, outputURL: screenURL)
+            events = EventRecorder(region: resolved.region, clock: clock)
+            recordsEvents = true
+        }
         if options.mic {
             let status = await Permissions.microphone(request: true)
             guard status == "granted" else { throw ProtocolError.permission("microphone") }
@@ -47,7 +80,7 @@ final class Session {
     var height: Int { recorder.height }
 
     func start() async throws {
-        events.start()
+        if recordsEvents { events.start() }
         try microphone?.start()
         camera?.start()
         try await recorder.start()
@@ -79,7 +112,7 @@ final class Session {
         camera?.cancel()
         await recorder.cancel()
         _ = events.stop()
-        for name in ["screen.mov", "mic.m4a", "camera.mov", "events.json"] {
+        for name in ["screen.mov", "mic.m4a", "camera.mov", "device.m4a", "events.json"] {
             try? FileManager.default.removeItem(at: outputDir.appendingPathComponent(name))
         }
         return .cancelled
@@ -107,7 +140,8 @@ final class Session {
                 screen: outputDir.appendingPathComponent("screen.mov").path,
                 events: eventsURL.path,
                 mic: microphone == nil ? nil : outputDir.appendingPathComponent("mic.m4a").path,
-                camera: cameraMs == nil ? nil : outputDir.appendingPathComponent("camera.mov").path),
+                camera: cameraMs == nil ? nil : outputDir.appendingPathComponent("camera.mov").path,
+                deviceAudio: deviceRecorder?.hasDeviceAudio == true ? outputDir.appendingPathComponent("device.m4a").path : nil),
             micOffsetMs: micOffsetMs,
             frames: recorder.frames,
             cameraWidth: cameraMs == nil ? nil : camera?.width,

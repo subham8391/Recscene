@@ -125,3 +125,10 @@ export const NO_MOCKUPS = 'No mockups available for that device'
 export function frameLabel(f: DeviceFrame): string {
   return `${f.name} · ${f.colour}${f.family === 'iPad' || f.family === 'iPhone' ? ` · ${f.orientation}` : ''}`
 }
+
+/** Spec 6: the mockup a device recording starts in: the first iPad or iPhone frame in the recording's orientation. */
+export function deviceFrameFor(model: string, recording: { width: number; height: number }): string | null {
+  const family: DeviceFamily = /ipad/i.test(model) ? 'iPad' : 'iPhone'
+  const orientation = recording.width > recording.height ? 'landscape' : 'portrait'
+  return DEVICE_FRAMES.find((f) => f.family === family && f.orientation === orientation)?.key ?? null
+}

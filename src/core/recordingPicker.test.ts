@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   addSavedDimensions,
+  DEVICE_NEEDS_CAMERA,
+  deviceErrorMessage,
+  deviceStatus,
+  selectedDevice,
   applyAspect,
   audioBundleIdsFor,
   cameraLabel,
@@ -188,5 +192,23 @@ describe('system audio from selected apps (spec 18)', () => {
     expect(p.systemAudio).toBe('apps')
     expect(p.systemAudioApps).toEqual(['a'])
     expect(pickerPrefsFrom({ systemAudio: 'weird' }).systemAudio).toBe('all')
+  })
+})
+
+describe('device source (spec 6)', () => {
+  const devices = [{ id: 'a', name: "Subham's iPhone", model: 'iOS Device' }, { id: 'b', name: 'iPad', model: 'iOS Device' }]
+  it('selects the chosen device, or the only one, and words the status', () => {
+    expect(selectedDevice(devices, 'b')?.name).toBe('iPad')
+    expect(selectedDevice(devices, 'gone')).toBeNull()
+    expect(selectedDevice(devices.slice(0, 1), null)?.id).toBe('a')
+    expect(selectedDevice([], null)).toBeNull()
+    expect(deviceStatus(devices, 'a')).toBe("device: Subham's iPhone")
+    expect(deviceStatus(devices, null)).toBe('pick a device')
+    expect(deviceStatus([], null)).toBe('no device connected')
+  })
+  it('reads the helper errors as the competitor does', () => {
+    expect(deviceErrorMessage('Permission denied: camera', 'device')).toBe(DEVICE_NEEDS_CAMERA)
+    expect(deviceErrorMessage('Device not found — make sure it is still connected', 'device')).toMatch(/still connected/)
+    expect(deviceErrorMessage('Permission denied: camera', 'display')).toBe('Permission denied: camera')
   })
 })
