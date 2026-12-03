@@ -3790,3 +3790,88 @@ textarea.input,
   font-size: 10px;
   letter-spacing: 0;
 }
+
+/* Share targets (design system step 4): where the video is going, before the format */
+.targets {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.target {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  cursor: default;
+}
+
+.target:hover {
+  border-color: var(--line2);
+}
+
+.target[aria-checked='true'] {
+  border-color: var(--accent);
+  background: var(--accentSoft);
+}
+
+.target:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.target:disabled {
+  opacity: 0.6;
+}
+
+.target__mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: var(--stage);
+  display: grid;
+  place-items: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text2);
+  letter-spacing: 0;
+}
+
+.target__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.target__text b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.target__text small {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--text2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.target__size {
+  font: 11px var(--font-mono);
+  color: var(--text3);
+  white-space: nowrap;
+}
+
+.export__main h3 .muted {
+  font-weight: 400;
+}

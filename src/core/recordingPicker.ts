@@ -3,6 +3,7 @@
  * Rectangles are in display points with a top-left origin, matching the helper.
  */
 import type { AppTarget, CameraInfo, DeviceInfo, Permissions, WindowTarget } from './captureProtocol'
+import { isPurposeId, type PurposeId } from './recordingPurpose'
 
 export type SourceKind = 'display' | 'window' | 'area' | 'device'
 
@@ -63,6 +64,8 @@ export interface PickerPrefs {
   maximumWebcamHeight: WebcamHeight
   /** Spec 41: the quick export widget (42–47) after a recording instead of the editor. */
   showQuickExportWidget: boolean
+  /** Design system (Record): the purpose pill, remembered per source. */
+  purposeBySource: Partial<Record<SourceKind, PurposeId>>
 }
 
 export type WebcamPreviewType = 'square' | 'full-frame'
@@ -87,7 +90,8 @@ export const defaultPickerPrefs: PickerPrefs = {
   hideCameraPreview: false,
   webcamPreviewType: 'square',
   maximumWebcamHeight: 1080,
-  showQuickExportWidget: true
+  showQuickExportWidget: true,
+  purposeBySource: {}
 }
 
 const isSize = (v: unknown): v is Size =>
@@ -118,8 +122,20 @@ export function pickerPrefsFrom(raw: unknown): PickerPrefs {
     hideCameraPreview: r.hideCameraPreview === true,
     webcamPreviewType: r.webcamPreviewType === 'full-frame' ? 'full-frame' : 'square',
     maximumWebcamHeight: r.maximumWebcamHeight === 720 ? 720 : 1080,
-    showQuickExportWidget: r.showQuickExportWidget !== false
+    showQuickExportWidget: r.showQuickExportWidget !== false,
+    purposeBySource: purposesFrom(r.purposeBySource)
   }
+}
+
+const SOURCE_KINDS: readonly SourceKind[] = ['display', 'window', 'area', 'device']
+function purposesFrom(raw: unknown): Partial<Record<SourceKind, PurposeId>> {
+  const out: Partial<Record<SourceKind, PurposeId>> = {}
+  if (typeof raw !== 'object' || raw === null) return out
+  for (const k of SOURCE_KINDS) {
+    const v = (raw as Record<string, unknown>)[k]
+    if (isPurposeId(v)) out[k] = v
+  }
+  return out
 }
 
 export const CAMERA_MISSING = 'Camera you have previously selected seems to not be connected anymore'
@@ -284,6 +300,8 @@ export interface RecordRequest {
   camera: string | null
   /** Spec 10. */
   cameraMaxHeight: WebcamHeight
+  /** Design system (Record): the purpose the new project starts from. */
+  purpose?: PurposeId
 }
 
 /** Spec 18: the apps whose audio a recording would keep, in the order the menu lists them. */
