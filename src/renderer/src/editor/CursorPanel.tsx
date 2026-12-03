@@ -1,4 +1,5 @@
 import { CLICK_SPRING_DEFAULT, CURSOR_PRESETS, CURSOR_SETS, CURSOR_SIZE_DEFAULT, CURSOR_SIZE_MAX, CURSOR_SIZE_MIN, CUSTOM_SET_COLOURS, presetFor, type CursorConfig, type CursorSetId } from '@core/editor/cursor'
+import { Disclosure } from './Disclosure'
 
 interface Props {
   config: CursorConfig
@@ -79,13 +80,12 @@ export function CursorPanel({ config: c, hasCursor, clipHidden, onConfig, onPrev
             </div>
             <p className="note">{styleHint}</p>
             {preset !== 'none' && (
-              <details className="disclosure">
-                <summary>Customize spring</summary>
+              <Disclosure id="cursor-spring" label="Spring rigidity and bounce">
                 <Slider id="rig" label="Rigidity" value={s.stiffness} min={5} max={600} step={1} format={String} hint="How much do I want to quickly get to the new position?" onChange={(v) => spring({ stiffness: v })} />
                 <Slider id="smo" label="Smoothness" value={s.damping} min={5} max={200} step={1} format={String} hint="How much resistance do I feel when I move quickly?" onChange={(v) => spring({ damping: v })} />
                 <Slider id="mom" label="Momentum" value={s.mass} min={0.1} max={10} step={0.1} format={(v) => v.toFixed(1)} hint="How hard is it to change my current speed?" onChange={(v) => spring({ mass: v })} />
                 {preset === null && <button type="button" className="btn btn--ghost" onClick={() => onConfig({ mouseMovementSpring: { ...CURSOR_PRESETS[0]!.spring } })}>Reset to Smooth</button>}
-              </details>
+              </Disclosure>
             )}
           </section>
 
@@ -123,15 +123,14 @@ export function CursorPanel({ config: c, hasCursor, clipHidden, onConfig, onPrev
           </section>
 
           <section className="sec">
-            <details className="disclosure">
-              <summary>Advanced</summary>
+            <Disclosure id="cursor-blur" label="Rotation and motion blur">
               <Slider id="crot" label="Base rotation" value={c.cursorBaseRotation} min={-180} max={180} step={1} format={(v) => `${v}°`} onChange={(v) => onConfig({ cursorBaseRotation: v })} />
               <Slider id="mb" label="Motion blur" value={c.motionBlurAmount} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => onConfig({ motionBlurAmount: v })} />
               <Slider id="mbc" label="Cursor blur" value={c.motionBlurCursorAmount} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => onConfig({ motionBlurCursorAmount: v })} />
               <Slider id="mbm" label="Screen movement blur" value={c.motionBlurScreenMoveAmount} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => onConfig({ motionBlurScreenMoveAmount: v })} />
               <Slider id="mbz" label="Screen zoom blur" value={c.motionBlurScreenZoomAmount} min={0} max={1} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(v) => onConfig({ motionBlurScreenZoomAmount: v })} />
               <p className="note">Click spring {c.mouseClickSpring.stiffness}/{c.mouseClickSpring.damping}/{c.mouseClickSpring.mass} (default {CLICK_SPRING_DEFAULT.stiffness}/{CLICK_SPRING_DEFAULT.damping}/{CLICK_SPRING_DEFAULT.mass}).</p>
-            </details>
+            </Disclosure>
           </section>
         </>
       )}
