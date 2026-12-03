@@ -22,6 +22,7 @@ import {
   type Point01
 } from '@core/editor/cameraLayout'
 import { formatTimecode } from '@core/time'
+import { Disclosure } from './Disclosure'
 import { CAMERA_LOOKS, lookFilter, sharpenLabel } from '@core/editor/looks'
 import { customLutName, isCustomLut } from '@core/editor/lut'
 import { clampSilenceMs, HIDE_SILENCE_DEFAULT_MS, HIDE_SILENCE_MAX_MS, HIDE_SILENCE_MIN_MS, NO_MIC_FOR_SILENCE, NO_SPEECH_FOUND } from '@core/editor/speech'
@@ -222,7 +223,7 @@ export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, 
       </section>
 
       <section className="sec">
-        <h3>Advanced</h3>
+        <Disclosure id="camera-timing" label="Camera delay and hiding">
         <div className="hd"><span>Camera delay</span><span>{config.cameraDelayMs} ms</span></div>
         <input type="range" min={-200} max={200} step={5} value={config.cameraDelayMs} aria-label="Camera delay" onChange={(e) => onConfig({ cameraDelayMs: Number(e.target.value) })} />
         <p className="note">If lips move after the words, raise it; before, lower it.</p>
@@ -230,6 +231,7 @@ export function CameraPanel({ config, hasCamera, hasMic, speechState, micMuted, 
           <button type="button" className="btn btn--ghost" onClick={() => onAction('toggleHideCamera')}>Hide camera <kbd>H</kbd></button>
           <button type="button" className="btn btn--ghost" disabled={layouts.length === 0} onClick={() => onAction('removeAllLayouts')}>Remove all layouts</button>
         </div>
+        </Disclosure>
       </section>
 
       <section className="sec">

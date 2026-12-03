@@ -898,7 +898,28 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         <button type="button" className="btn btn--ghost titlebar__back" title="Projects ⌘⇧W" aria-label="Back to projects" onClick={() => run('closeProject')}>‹</button>
         <span className="titlebar__name">{project.name}</span>
         <span className="titlebar__project">· {savedLabel}</span>
-        <div className="titlebar__center">
+        <div className="titlebar__verbs" role="group" aria-label="Mode">
+          <div className="seg seg--verbs">
+            <button type="button" aria-pressed={false} title="New recording ⇧⌘R" onClick={() => void window.recscene.openPicker()}>Record</button>
+            <button type="button" aria-pressed title="The editor">Make</button>
+            <button type="button" aria-pressed={false} title="Export ⌘E" onClick={() => run('export')}>Share</button>
+          </div>
+        </div>
+        {snowSeason && <button type="button" className={`btn btn--ghost titlebar__snow${snowOn ? ' btn--on' : ''}`} aria-pressed={snowOn} title="Jingle all the way" aria-label="Seasonal snow" onClick={() => { setSnowOn(!snowOn); void window.recscene.prefs.set({ enableSnow: !snowOn }) }}>❄</button>}
+        <button type="button" className="btn btn--ghost" title="The Director: every command by name ⌘K" onClick={() => run('commandMenu')}>Director <kbd>⌘K</kbd></button>
+        <button type="button" className="btn btn--accent" title="Export ⌘E" onClick={() => run('export')}>Export <kbd>⌘E</kbd></button>
+      </header>
+
+      {sidebar && (
+        <nav className="rail" aria-label="Editor panels">
+          {PANELS.map((p) => (
+            <button key={p.id} type="button" className={`rail__item${activeRail === p.id ? ' rail__item--on' : ''}`} aria-pressed={activeRail === p.id} title={`${p.label}${p.key ? ` ${p.key}` : ''}`} onClick={() => { setPanel(p.id); run('closeSidebarItem') }}><Icon name={p.id} /><span>{p.label}</span></button>
+          ))}
+        </nav>
+      )}
+
+      <main className="stage">
+        <div className="stage__tools">
           <div className="menu-anchor">
             <button type="button" className="btn btn--ghost" aria-haspopup="listbox" aria-expanded={aspectOpen} title="Output aspect ratio" onClick={() => setAspectOpen((o) => !o)}><Icon name="aspect" size={15} />{aspect} <span className="muted">▾</span></button>
             {aspectOpen && (
@@ -914,20 +935,6 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           <button type="button" className={`btn btn--ghost${cropping ? ' btn--on' : ''}`} aria-pressed={cropping} title="Crop the recording (specs 100–101)" onClick={() => run('crop')}><Icon name="crop" size={15} />Crop <kbd>C</kbd></button>
           <button type="button" className={`btn btn--ghost${presetsOpen ? ' btn--on' : ''}`} title="Presets (specs 224–231)" onClick={() => setPresetsOpen(true)}><Icon name="presets" size={15} />Presets</button>
         </div>
-        {snowSeason && <button type="button" className={`btn btn--ghost titlebar__snow${snowOn ? ' btn--on' : ''}`} aria-pressed={snowOn} title="Jingle all the way" aria-label="Seasonal snow" onClick={() => { setSnowOn(!snowOn); void window.recscene.prefs.set({ enableSnow: !snowOn }) }}>❄</button>}
-        <button type="button" className="btn btn--ghost" disabled title="Shareable links come later, for premium accounts"><Icon name="link" size={15} />Share link</button>
-        <button type="button" className="btn btn--accent" title="Export ⌘E" onClick={() => run('export')}>Export</button>
-      </header>
-
-      {sidebar && (
-        <nav className="rail" aria-label="Editor panels">
-          {PANELS.map((p) => (
-            <button key={p.id} type="button" className={`rail__item${activeRail === p.id ? ' rail__item--on' : ''}`} aria-pressed={activeRail === p.id} title={`${p.label}${p.key ? ` ${p.key}` : ''}`} onClick={() => { setPanel(p.id); run('closeSidebarItem') }}><Icon name={p.id} /><span>{p.label}</span></button>
-          ))}
-        </nav>
-      )}
-
-      <main className="stage">
         {badge && !cropping && <div className="stage__badge" aria-hidden="true"><span className="tl__dot" style={{ background: badge.color }} />{badge.text}</div>}
         {videoDebug && <pre className="stage__debug" aria-label="Video debug">{`source ${formatTransport(sourceMs)}  output ${formatTransport(pb.timeMs)}  frame ${Math.floor((pb.timeMs / 1000) * 60)} @60\nrate ${pb.speed}×  zoom ${(zoomAt(zooms, sourceMs)?.zoom ?? 1).toFixed(2)}×  quality ${prefs.playbackQualityMode}  preview ${prefs.playbackPreviewMaxHeight}p`}</pre>}
         {notice && (

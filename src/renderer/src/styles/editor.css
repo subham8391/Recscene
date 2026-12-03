@@ -3220,3 +3220,367 @@ select.input:focus-visible {
 .menu {
   box-shadow: var(--shadow-md);
 }
+
+/* Design system (2026-12-03): controls, sections, disclosures, the verbs and the stage toolbar */
+.titlebar__verbs {
+  flex: 1 1 auto;
+  display: flex;
+  justify-content: center;
+  -webkit-app-region: no-drag;
+}
+
+.titlebar .btn--ghost {
+  background: transparent;
+  font-size: 13px;
+}
+
+.stage {
+  grid-template-rows: 40px minmax(0, 1fr) 44px;
+}
+
+.stage__tools {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.stage__tools .btn--ghost {
+  height: var(--control-sm);
+  padding: 0 10px;
+  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stage__badge {
+  top: 54px;
+}
+
+.seg {
+  display: inline-flex;
+  height: var(--control);
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  overflow: visible;
+}
+
+.sec .seg,
+.card .seg {
+  display: flex;
+}
+
+.seg button {
+  flex: 1 1 0;
+  height: 100%;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.seg button:first-child {
+  border-left: 0;
+}
+
+.seg button[aria-pressed='true'] {
+  background: var(--surface-raised);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.seg--verbs button {
+  padding: 0 14px;
+}
+
+.seg--verbs button[aria-pressed='true'] {
+  background: var(--accent-soft);
+  box-shadow: none;
+}
+
+.sec {
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.sec:last-child {
+  border-bottom: 0;
+}
+
+.panel-body {
+  gap: 12px;
+}
+
+.sec h3,
+.card h3,
+.sec .hd {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.note {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--text-secondary);
+}
+
+.inspector__head h2 {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.inspector__head .muted {
+  color: var(--text-tertiary);
+}
+
+.card {
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-sm);
+}
+
+.sec .toggle {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.sec .toggle:has(+ .toggle) {
+  padding-bottom: 5px;
+  border-bottom: 0;
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.sec .toggle + .toggle {
+  margin-top: -8px;
+  padding-top: 5px;
+  border-top: 0;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
+
+.toggle b,
+.sec .toggle span b {
+  font-weight: 600;
+}
+
+.toggle small {
+  line-height: 14px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.toggle input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 30px;
+  height: 18px;
+  margin: 0;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  position: relative;
+  flex: none;
+  transition: background 120ms ease-out;
+}
+
+.toggle input[type='checkbox']::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--text);
+  transition: transform 120ms ease-out, background 120ms ease-out;
+}
+
+.toggle input[type='checkbox']:checked {
+  background: var(--accent);
+}
+
+.toggle input[type='checkbox']:checked::after {
+  transform: translateX(12px);
+  background: var(--text-on-accent);
+}
+
+.toggle input[type='checkbox']:disabled {
+  opacity: 0.45;
+}
+
+.sec input[type='range'],
+.card input[type='range'],
+.disclosure input[type='range'] {
+  accent-color: var(--accent);
+}
+
+.input,
+select.input,
+.card .input,
+.field--stack .input {
+  height: var(--control);
+  padding: 0 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.input::placeholder {
+  color: var(--text-tertiary);
+}
+
+.input:focus,
+.input:focus-visible,
+select.input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-color: transparent;
+}
+
+textarea.input,
+.input--area {
+  height: auto;
+  min-height: 52px;
+  padding: 6px 10px;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 10px;
+  line-height: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.chip--beta {
+  border: 0;
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.mode,
+.card-opt,
+.laypick button {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface-raised);
+}
+
+.mode:hover,
+.laypick button:hover {
+  border-color: var(--border-strong);
+}
+
+.mode--on,
+.mode--on:hover,
+.card-opt[aria-checked='true'],
+.laypick button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.mode b,
+.card-opt b {
+  font-weight: 600;
+}
+
+.mode small,
+.card-opt small {
+  color: var(--text-secondary);
+}
+
+.laypick__thumb {
+  background: var(--surface-sunken);
+}
+
+.disclosure {
+  padding: 0;
+  background: transparent;
+  border-radius: 0;
+  gap: 8px;
+}
+
+.disclosure summary {
+  height: var(--row);
+  gap: 6px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.disclosure summary::before {
+  content: '▸';
+  font-size: 10px;
+  color: var(--text-tertiary);
+}
+
+.disclosure[open] summary::before {
+  content: '▾';
+}
+
+.disclosure[open] summary {
+  color: var(--text);
+}
+
+.menu {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface-overlay);
+  box-shadow: var(--shadow-md);
+}
+
+.menu__item {
+  border-radius: var(--radius-sm);
+}
+
+.menu__item:hover,
+.menu__item[aria-selected='true'] {
+  background: var(--accent-soft);
+}
+
+.seg {
+  height: auto;
+  min-height: var(--control);
+}
+
+.seg button {
+  height: auto;
+  min-height: 26px;
+  padding: 4px 8px;
+  line-height: 14px;
+}
+
+.seg--verbs button,
+.titlebar .seg button {
+  min-height: 26px;
+  padding: 0 14px;
+}
