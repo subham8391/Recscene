@@ -77,7 +77,7 @@ import { applyPreset, type Preset } from '@core/editor/presets'
 import { buildCues, CUE_DEFAULTS, cutRanges, detectFillers, fillerRanges, GENERATING_TOAST, longPauses, ONE_LINE, REGENERATE_WARNING, replaceWordText, setWordsHidden, subtitleFile, tightenPause, timedCues, wordsRange, type SubtitleFormat } from '@core/editor/captions'
 import { backgroundSource, deviceGain, masterGain, micGain, musicGain, systemGain } from '@core/editor/audio'
 import { silenceGaps as gapsOf, speechRanges, type TimeRange } from '@core/editor/speech'
-import { ENABLE_QUESTION, setAllHidden, setHidden, setHiddenForLabel, setKindDisabled, shortcutEvents } from '@core/editor/shortcuts'
+import { ENABLE_QUESTION, isShown, setAllHidden, setHidden, setHiddenForLabel, setKindDisabled, shortcutEvents } from '@core/editor/shortcuts'
 import { ClipPanel } from './ClipPanel'
 import { CommandMenu } from './CommandMenu'
 import { CursorPanel } from './CursorPanel'
@@ -89,22 +89,24 @@ import { isSnowSeason } from '@core/snow'
 import { CropTool } from './CropTool'
 import { Stage, type StageHandle } from './Stage'
 import { Timeline, type TrackId, type TrackVisibility } from './Timeline'
+import { Disclosure } from './Disclosure'
+import { sceneCards, TIMELINE_MODE_KEY, timelineModeFrom, type SceneCard, type TimelineMode } from '@core/editor/story'
 import { ZoomPanel } from './ZoomPanel'
 import { useEditorPrefs } from './useEditorPrefs'
 
 const PANELS: { id: string; label: string; key: string; color?: string }[] = [
-  { id: 'zooms', label: 'Zooms', key: '', color: 'var(--zoom)' },
-  { id: 'clips', label: 'Clips', key: '', color: 'var(--clip)' },
-  { id: 'cursor', label: 'Cursor', key: '⌘2', color: 'var(--text2)' },
-  { id: 'camera', label: 'Camera', key: '⌘3', color: 'var(--layout)' },
-  { id: 'background', label: 'Background', key: '⌘1', color: 'linear-gradient(135deg, #5a3a8a, #c9608a)' },
-  { id: 'masks', label: 'Masks', key: '', color: 'var(--mask)' },
-  { id: 'shortcuts', label: 'Shortcuts', key: '⌘6', color: 'var(--shortcut)' },
-  { id: 'captions', label: 'Captions', key: '⌘4', color: 'var(--caption)' },
+  { id: 'background', label: 'Look', key: '⌘1', color: 'linear-gradient(135deg, #5a3a8a, #c9608a)' },
+  { id: 'zooms', label: 'Zooms', key: '⌘2', color: 'var(--zoom)' },
+  { id: 'cursor', label: 'Cursor', key: '⌘3', color: 'var(--text2)' },
+  { id: 'camera', label: 'Camera', key: '⌘4', color: 'var(--layout)' },
   { id: 'audio', label: 'Audio', key: '⌘5', color: 'var(--voice)' },
+  { id: 'captions', label: 'Captions', key: '⌘6', color: 'var(--caption)' },
+  { id: 'overlays', label: 'Overlays', key: '⌘7', color: 'var(--mask)' },
   { id: 'enhance', label: 'Enhance', key: '⌘8', color: 'var(--accent)' },
-  { id: 'animations', label: 'Animation', key: '⌘7' }
+  { id: 'clips', label: 'Clips', key: '⌘9', color: 'var(--clip)' }
 ]
+/** Design system: the nine areas fold the old panels in; Animation lives under Zooms, Masks and Shortcuts under Overlays. */
+const AREA_OF: Record<string, string> = { animations: 'zooms', masks: 'overlays', shortcuts: 'overlays' }
 
 interface Props {
   opened: OpenedProject
@@ -131,6 +133,9 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [showDeleted, setShowDeleted] = useState(true)
   const [layout, setLayout] = useState<LayoutState>('edit')
   const [panel, setPanel] = useState('background')
+  const [overlayTab, setOverlayTab] = useState<'masks' | 'shortcuts'>('masks')
+  const [timelineMode, setTimelineModeState] = useState<TimelineMode>(() => { try { return timelineModeFrom(localStorage.getItem(TIMELINE_MODE_KEY)) } catch { return 'story' } })
+  const setTimelineMode = useCallback((m: TimelineMode) => { setTimelineModeState(m); try { localStorage.setItem(TIMELINE_MODE_KEY, m) } catch { /* private mode */ } }, [])
   const [overlay, setOverlay] = useState<'command' | 'guide' | null>(null)
   const [speedOpen, setSpeedOpen] = useState(false)
   const [aspectOpen, setAspectOpen] = useState(false)
@@ -538,6 +543,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     setVisible((v) => ({ ...v, [id]: !v[id] }))
   }
   const shortcuts = useMemo(() => shortcutEvents(project.recording.keys, project.config), [project.recording.keys, project.config])
+  const cards = useMemo(() => sceneCards(clips, sourceDurationMs, { transcript: project.transcript?.words ?? null, zooms, layouts, masks, voiceOvers, captionStarts: cues.map((c) => c.startMs), shortcutTimes: shortcuts.filter(isShown).map((k) => k.timeMs) }), [clips, sourceDurationMs, project.transcript, zooms, layouts, masks, voiceOvers, cues, shortcuts])
   const setShortcutConfig = (next: Project['config']): void => edit({ ...project, config: next })
 
   const run = useCallback(
@@ -564,6 +570,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         case 'redo': return setHistory((h) => (canRedo(h) ? redo(h) : h))
         case 'toggleSidebar': return setLayout((l) => toggleSidebar(l))
         case 'toggleTimeline': return setLayout((l) => toggleTimeline(l))
+        case 'toggleStoryTracks': return setTimelineMode(timelineMode === 'story' ? 'tracks' : 'story')
         case 'togglePreviewMode': return setLayout((l) => togglePreview(l))
         case 'toggleWaveform': return setPrefs({ hideAudioWaveform: !prefs.hideAudioWaveform })
         case 'toggleSmoothWaveform': return setPrefs({ enableSmoothWaveform: !prefs.enableSmoothWaveform })
@@ -795,14 +802,16 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         default:
           if (id.startsWith('exportTranscript:')) return exportTranscript(id.slice('exportTranscript:'.length) as SubtitleFormat)
           if (id.startsWith('sidebar:')) {
-            setPanel(id.slice('sidebar:'.length))
+            const target = id.slice('sidebar:'.length)
+            setPanel(AREA_OF[target] ?? target)
+            if (target === 'masks' || target === 'shortcuts') setOverlayTab(target)
             // Spec 204: the track shows itself when the Keyboard Shortcuts panel opens.
             if (id === 'sidebar:shortcuts' && project.recording.keys.length > 0) setVisible((v) => ({ ...v, shortcuts: true }))
           }
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [durationMs, pb.timeMs, prefs, project, save, closeProject, setPrefs, clips, selectedClip, currentClip, clipboard, sourceDurationMs, setClips, zooms, selectedZoom, zoomClipboard, defaultZoomLevel, setZooms, layouts, selectedLayout, layoutClipboard, hasCamera, setLayouts, addLayout, moveLayoutCamera, masks, selectedMask, maskClipboard, setMasks, addMask, focusMask, voiceOvers, selectedVoiceOver, setVoiceOvers, openRecorder, shortcuts, setShortcutConfig, generateTranscript, exportTranscript]
+    [durationMs, pb.timeMs, prefs, project, save, closeProject, setPrefs, clips, selectedClip, currentClip, clipboard, sourceDurationMs, setClips, zooms, selectedZoom, zoomClipboard, defaultZoomLevel, setZooms, layouts, selectedLayout, layoutClipboard, hasCamera, setLayouts, addLayout, moveLayoutCamera, masks, selectedMask, maskClipboard, setMasks, addMask, focusMask, voiceOvers, selectedVoiceOver, setVoiceOvers, openRecorder, shortcuts, setShortcutConfig, generateTranscript, exportTranscript, timelineMode, setTimelineMode]
   )
 
   useEffect(() => window.recscene.onEditorAction(run), [run])
@@ -869,11 +878,11 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const aspect = aspectLabel(project.config.defaultOutputAspectRatio, project.recording.screen)
   const panelDef = PANELS.find((p) => p.id === panel)
   // The rail lights the section of the selected item (Main board: Zooms while a zoom is selected).
-  const activeRail = selectedZoom ? 'zooms' : selectedClip ? 'clips' : selectedMask ? 'masks' : selectedLayout ? 'camera' : selectedVoiceOver ? 'audio' : panel
+  const activeRail = selectedZoom ? 'zooms' : selectedClip ? 'clips' : selectedMask ? 'overlays' : selectedLayout ? 'camera' : selectedVoiceOver ? 'audio' : (AREA_OF[panel] ?? panel)
   const hiddenShortcutCount = Object.keys(project.config.hiddenShortcuts ?? {}).length
   // Enhance board: the original audio sits at DUCK_GAIN while a voice-over plays.
   const duck = project.config.duckUnderVoiceOver && voiceOverPlayingAt(voiceOvers, clips, pb.timeMs) ? DUCK_GAIN : 1
-  const panelSubtitle = panel === 'enhance' ? enhanceSummary(lookById(project.config.lut).name, project.config.clarity) : panel === 'cursor' ? 'whole project' : panel === 'camera' ? (hasCamera ? 'default layout' : 'no camera recorded') : panel === 'shortcuts' ? `${project.recording.keys.length} pressed${hiddenShortcutCount ? ` · ${hiddenShortcutCount} hidden` : ''}` : panel === 'captions' && project.transcript ? `${languageName(project.transcript.language)} · ${cues.length} cues` : null
+  const panelSubtitle = panel === 'enhance' ? enhanceSummary(lookById(project.config.lut).name, project.config.clarity) : panel === 'cursor' ? 'whole project' : panel === 'camera' ? (hasCamera ? 'default layout' : 'no camera recorded') : panel === 'overlays' ? (overlayTab === 'shortcuts' ? `${project.recording.keys.length} pressed${hiddenShortcutCount ? ` · ${hiddenShortcutCount} hidden` : ''}` : `${masks.length} mask${masks.length === 1 ? '' : 's'}`) : panel === 'captions' && project.transcript ? `${languageName(project.transcript.language)} · ${cues.length} cues` : null
   // The stage badge (Main board): what the inspector is editing, in one line over the preview.
   const badge: { color: string; text: string } | null = selectedZoom
     ? { color: 'var(--zoom)', text: `Zoom ${selectedZoomIndex + 1} · ${isAutoType(selectedZoom.type) ? 'Auto' : 'Manual'} · ${Math.round(selectedZoom.zoom * 100)}%${isLoupe(selectedZoom) ? ' · Loupe' : ''}` }
@@ -891,6 +900,15 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const savedLabel = saved.toast ?? (saved.dirty ? 'unsaved changes' : saved.at ? `saved ${agoLabel(saved.at)}` : 'not saved yet')
   const sidebar = showsSidebar(layout)
   const timeline = showsTimeline(layout)
+  const overlaySeg = (
+    <div className="panel-body panel-body--tabs">
+      <div className="seg" role="group" aria-label="Overlay kind">
+        <button type="button" aria-pressed={overlayTab === 'masks'} onClick={() => setOverlayTab('masks')}>Masks</button>
+        <button type="button" aria-pressed={overlayTab === 'shortcuts'} onClick={() => { setOverlayTab('shortcuts'); if (project.recording.keys.length > 0) setVisible((v) => ({ ...v, shortcuts: true })) }}>Keystrokes</button>
+      </div>
+    </div>
+  )
+  const restoreCard = (card: SceneCard): void => { if (card.restoreEdge) setClips(removeTrim(clips, card.clipId, card.restoreEdge, sourceDurationMs)) }
 
   return (
     <div className={`app app--${layout}${panel === 'masks' || selectedMask ? ' app--masks' : ''}`}>
@@ -1116,10 +1134,12 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
             </>
           ) : (
             <>
-          <div className="inspector__head"><span className="tl__dot" style={{ background: panelDef?.color ?? 'var(--text3)' }} /><h2>{panel === 'background' ? 'Background & Screen' : panelDef?.label ?? 'Panel'}</h2>{panelSubtitle && <span className="muted">{panelSubtitle}</span>}</div>
-          {panel === 'zooms' || panel === 'clips' || panel === 'masks' ? (
+          <div className="inspector__head"><span className="tl__dot" style={{ background: panelDef?.color ?? 'var(--text3)' }} /><h2>{panelDef?.label ?? 'Panel'}</h2>{panelSubtitle && <span className="muted">{panelSubtitle}</span>}</div>
+          {panel === 'zooms' || panel === 'clips' || (panel === 'overlays' && overlayTab === 'masks') ? (
+            <>
+            {panel === 'overlays' && overlaySeg}
             <ItemsPanel
-              kind={panel}
+              kind={panel === 'overlays' ? 'masks' : panel}
               zooms={zooms}
               clips={clips}
               masks={masks}
@@ -1129,6 +1149,17 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               onSelectMask={selectMask}
               onAdd={() => run(panel === 'zooms' ? 'addZoom' : 'addSensitiveDataMask')}
             />
+            {panel === 'zooms' && (
+              <Disclosure id="zooms-motion" label="Motion between zooms" flat>
+                <AnimationPanel
+                  config={project.config}
+                  motionBlur={prefs.previewMotionBlur}
+                  onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}
+                  onMotionBlur={(on) => setPrefs({ previewMotionBlur: on })}
+                />
+              </Disclosure>
+            )}
+            </>
           ) : panel === 'enhance' ? (
             <EnhancePanel
               config={project.config}
@@ -1155,13 +1186,6 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               aiGenerating={aiGenerating}
               onGenerateAi={(text, voiceId) => generateAiVoiceOver(text, voiceId)}
               onOpenSettings={() => void window.recscene.settings.open('advanced')}
-            />
-          ) : panel === 'animations' ? (
-            <AnimationPanel
-              config={project.config}
-              motionBlur={prefs.previewMotionBlur}
-              onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}
-              onMotionBlur={(on) => setPrefs({ previewMotionBlur: on })}
             />
           ) : panel === 'background' ? (
             <BackgroundPanel
@@ -1255,7 +1279,9 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}
               onAction={run}
             />
-          ) : panel === 'shortcuts' ? (
+          ) : panel === 'overlays' ? (
+            <>
+            {overlaySeg}
             <ShortcutsPanel
               config={project.config}
               events={shortcuts}
@@ -1269,6 +1295,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               onSeek={(ms) => { const o = sourceToOutput(clips, ms); if (o !== null) setPb((p) => seek(p, o, durationMs)) }}
               onToggleTrack={() => setVisible((v) => ({ ...v, shortcuts: !v.shortcuts }))}
             />
+            </>
           ) : panel === 'cursor' ? (
             <CursorPanel
               config={project.config}
@@ -1356,6 +1383,11 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           alwaysShowScrollbar={prefs.alwaysShowTimelineScrollbar}
           audioScrubber={prefs.playbackAudioScrubber}
           onToggleAudioScrubber={() => run('toggleAudioScrubber')}
+          mode={timelineMode}
+          onMode={setTimelineMode}
+          cards={cards}
+          screenUrl={opened.media.screen}
+          onRestoreCard={restoreCard}
         />
       )}
 

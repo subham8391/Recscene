@@ -131,7 +131,7 @@
   --control: 32px;
   --control-sm: 24px;
   --target: 44px;
-  --rail-w: 68px; /* 64 once the areas take one-word names (the Story strip step) */
+  --rail-w: 64px;
   --inspector-w: 320px;
   --timeline-h: 232px;
   --titlebar-h: 48px;

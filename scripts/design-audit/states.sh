@@ -16,7 +16,7 @@ until curl -s http://127.0.0.1:9222/json >/dev/null 2>&1; do sleep 1; done; slee
 snap editor home-recent 1
 click editor "All projects"; snap editor home-all
 ev editor "window.recscene.project.open('${AUDIT_PROJECT:?set AUDIT_PROJECT to a .recscene bundle}').then(p=>p.project.name)" >/dev/null; sleep 4
-for p in Zooms Clips Cursor Camera Background Masks Shortcuts Captions Audio Animation; do click editor "$p"; snap editor panel-$p; done
+for p in Look Zooms Cursor Camera Audio Captions Overlays Enhance Clips; do click editor "$p"; snap editor panel-$p; done
 clickSel editor '.tl__zi:not(.tl__zi--layout):not(.tl__zi--mask):not(.tl__zi--voice):not(.tl__zi--caption)'; snap editor item-zoom
 clickSel editor '.tl__clip'; snap editor item-clip
 clickSel editor '.tl__zi--layout'; snap editor item-layout
