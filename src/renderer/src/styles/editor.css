@@ -348,7 +348,7 @@
   height: 18px;
   border-radius: 4px;
   background: var(--clip);
-  color: #1a1500;
+  color: var(--text-on-accent);
   font-size: 10px;
   font-weight: 600;
   padding-left: 6px;
@@ -546,7 +546,7 @@
   height: 18px;
   border-radius: 4px;
   background: var(--clip);
-  color: #1a1500;
+  color: var(--text-on-accent);
   font-size: 10px;
   font-weight: 600;
   line-height: 18px;
@@ -574,8 +574,8 @@
   border-radius: 3px;
 }
 
-.tl__handle--start { left: -1px; border-left: 3px solid #7a5a00; }
-.tl__handle--end { right: -1px; border-right: 3px solid #7a5a00; }
+.tl__handle--start { left: -1px; border-left: 3px solid var(--text-on-accent); }
+.tl__handle--end { right: -1px; border-right: 3px solid var(--text-on-accent); }
 
 .tl__bubble {
   position: absolute;
@@ -585,7 +585,7 @@
   border: 0;
   border-radius: 9px;
   background: var(--clip);
-  color: #1a1500;
+  color: var(--text-on-accent);
   font: 600 10px Inter, system-ui, sans-serif;
   line-height: 18px;
   white-space: nowrap;
@@ -827,7 +827,7 @@
   padding: 2px 6px;
   border-radius: 4px;
   background: var(--clip);
-  color: #1a1500;
+  color: var(--text-on-accent);
   font-size: 10px;
   font-weight: 600;
   white-space: nowrap;
@@ -1337,13 +1337,13 @@ input[type='color'] {
 
 .tl__zi--mask {
   background: var(--mask);
-  color: #04303a;
+  color: var(--text-on-accent);
 }
 
 /* Voiceovers track (specs 221, 292) */
 .tl__zi--voice {
   background: var(--voice);
-  color: #3a1a05;
+  color: var(--text-on-accent);
 }
 
 .tl__empty {
@@ -1385,7 +1385,7 @@ input[type='color'] {
 }
 
 .vorec__dot--on {
-  background: #e5484d;
+  background: var(--record);
   box-shadow: 0 0 0 4px rgba(229, 72, 77, 0.25);
   animation: vorec-pulse 1s ease-in-out infinite;
 }
@@ -1689,7 +1689,7 @@ input[type='color'] {
 
 .tl__zi--caption {
   background: var(--caption);
-  color: #0a2e1b;
+  color: var(--text-on-accent);
 }
 
 /* Presets popover (specs 224–231) */
@@ -3012,7 +3012,7 @@ select.input:focus-visible {
   padding: 0 5px;
   border-radius: 4px;
   background: var(--clip);
-  color: #1a1500;
+  color: var(--text-on-accent);
   font-size: 10px;
   font-weight: 600;
   line-height: 16px;
@@ -3065,7 +3065,7 @@ select.input:focus-visible {
   padding: 0 5px;
   border-radius: 7px;
   background: var(--clip);
-  color: #1a1500;
+  color: var(--text-on-accent);
   font-size: 9px;
   font-weight: 600;
   line-height: 14px;
@@ -3185,4 +3185,38 @@ select.input:focus-visible {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+/* Design system (2026-12-03): numbers that line up take the mono face; the stage lifts on the system's shadow; the title bar is glass */
+.transport__time,
+.transport__total,
+.vorec__time,
+.keylist__time,
+.tl__ruler,
+.sec .hd > span:last-child:not(.muted),
+.card .hd > span:last-child {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.transport__time {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.titlebar {
+  background: var(--glass);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+}
+
+.card,
+.menu,
+.lutstudio,
+.export {
+  box-shadow: var(--shadow-sm);
+}
+
+.menu {
+  box-shadow: var(--shadow-md);
 }
