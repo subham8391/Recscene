@@ -34,6 +34,7 @@ import {
   selectedDevice
 } from '@core/recordingPicker'
 import { useCameraStream } from './useCameraStream'
+import { PURPOSES, purposeById, purposeFor } from '@core/recordingPurpose'
 
 type Phase = { kind: 'pick' } | { kind: 'countdown'; remainingMs: number } | { kind: 'starting' } | { kind: 'cover' } | { kind: 'error'; message: string }
 
@@ -70,6 +71,7 @@ export function Picker(): React.JSX.Element {
 
   const display = useMemo<DisplayInfo | undefined>(() => state?.displays.find((d) => d.id === state.displayId), [state])
   const bounds = display?.bounds
+  const purpose = purposeFor(prefs?.purposeBySource, source)
   const cameraChoice = useMemo(() => (prefs && state ? selectedCamera(prefs, state.cameras) : { camera: null, missing: false }), [prefs, state])
   // Spec 8: the camera row shows a live thumbnail while the camera is on; the helper records the real file.
   const camThumb = useCameraStream(cameraChoice.camera?.name ?? null, !!prefs?.recordCamera && cameraChoice.camera !== null && phase.kind === 'pick', (m) => setCamError(m))
@@ -149,7 +151,8 @@ export function Picker(): React.JSX.Element {
         micAutoGain: prefs.enableAutoGainControl,
         micEnhance: prefs.enableVoiceRecordingEnhancements,
         camera: prefs.recordCamera ? (cameraChoice.camera?.id ?? null) : null,
-        cameraMaxHeight: prefs.maximumWebcamHeight
+        cameraMaxHeight: prefs.maximumWebcamHeight,
+        purpose: purposeFor(prefs.purposeBySource, source)
       })
     } catch (e) {
       setPhase({ kind: 'error', message: deviceErrorMessage(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e), source) })
@@ -271,6 +274,14 @@ export function Picker(): React.JSX.Element {
             ))}
           </div>
           <p className="hint">{SOURCES.find((s) => s.id === source)?.hint}</p>
+
+          <div className="purposes" role="radiogroup" aria-label="What the video is for">
+            <span className="purposes__label">For</span>
+            {PURPOSES.map((p) => (
+              <button key={p.id} type="button" role="radio" aria-checked={purpose === p.id} className="purpose" title={p.sub} onClick={() => savePrefs({ purposeBySource: { ...prefs.purposeBySource, [source]: p.id } })}>{p.name}</button>
+            ))}
+          </div>
+          <p className="hint hint--purpose">{purposeById(purpose).sub} · everything stays editable in the editor</p>
 
           {source === 'display' && (
             <div className="displays">

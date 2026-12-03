@@ -1008,3 +1008,49 @@ html[data-route='campreview'] body {
   color: var(--text3);
   font-size: 11px;
 }
+
+/* Purposes (design system, Record): what the video is for, as capsules; the active one on the accent tint */
+.purposes {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 16px 0;
+}
+
+.purposes__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  margin-right: 4px;
+}
+
+.purpose {
+  height: var(--control-sm, 24px);
+  padding: 0 10px;
+  border-radius: var(--radius-pill, 999px);
+  border: 1px solid var(--line2);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 22px;
+}
+
+.purpose:hover {
+  background: var(--panel2);
+}
+
+.purpose[aria-checked='true'] {
+  background: var(--accentSoft);
+  border-color: var(--accent);
+}
+
+.purpose:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.hint--purpose {
+  margin-top: 6px;
+}

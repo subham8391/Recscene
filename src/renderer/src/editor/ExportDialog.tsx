@@ -4,6 +4,7 @@ import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes,
 import type { Project } from '@core/project'
 import { formatClock } from '@core/recordingPicker'
 import { runExport, type ExportInput } from './exportEngine'
+import { SHARE_TARGETS, shareEstimate, shareSummary, shareTargetFor } from '@core/editor/shareTargets'
 import { Icon } from './railIcons'
 
 interface Props {
@@ -122,6 +123,7 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
     )
   }
   const estimate = estimateExport(settings, durationMs, ratio, renderFps)
+  const chosenTarget = shareTargetFor(settings)
   const isGif = settings.format === 'gif'
   const isProRes = settings.format === 'prores'
   const outputLine = isGif ? `GIF · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : settings.format === 'webm' ? `WebM · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}` : isProRes ? `ProRes 422 HQ · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : `MP4 · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}`
@@ -158,7 +160,20 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
           </div>
 
           <section>
-            <h3>Format</h3>
+            <h3>Where is it going?</h3>
+            <div className="targets" role="radiogroup" aria-label="Share target">
+              {SHARE_TARGETS.map((t) => (
+                <button key={t.id} type="button" role="radio" className="target" aria-checked={chosenTarget === t.id} disabled={busy} onClick={() => { if (t.settings) update(t.settings) }} title={t.settings ? `Use these settings: ${shareSummary(t.settings)}` : 'The controls below'}>
+                  <span className="target__mark" aria-hidden="true">{t.mark}</span>
+                  <span className="target__text"><b>{t.name}</b><small>{t.id === 'custom' && chosenTarget === 'custom' ? shareSummary(settings) : t.sub}</small></span>
+                  <span className="target__size">{shareEstimate(t, settings, durationMs, ratio)}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <section>
+            <h3>Format{chosenTarget === 'custom' ? '' : <span className="muted"> · edited settings move to Custom</span>}</h3>
             <div className="cards cards--2" role="radiogroup" aria-label="Export format">
               {FORMATS.map((f) => (
                 <button key={f.id} type="button" role="radio" className="card-opt" aria-checked={settings.format === f.id} disabled={busy} onClick={() => update({ format: f.id })}><b>{f.name}</b><small>{f.sub}</small></button>

@@ -7,13 +7,14 @@ import { normaliseEvents, type EventsFile, type Permissions, type RecordingResul
 import { newProject, recordingFolderName } from '@core/projectFile'
 import { addFlag, addMarker, markersFile, pauseClock, resumeClock, startSession, type SessionState } from '@core/recordingSession'
 import { importedBundleName, isUnfinishedBundle } from '@core/recovery'
+import { applyPurpose, purposeById, purposeZoomLevel, type PurposeId } from '@core/recordingPurpose'
 import { appPrefsFrom } from '@core/appPrefs'
-import type { ProjectConfig } from '@core/project'
+import { defaultProjectConfig, type ProjectConfig } from '@core/project'
 import { CaptureClient, resolveHelperPath } from './capture'
 import { removeIfEmpty } from './emptyFolder'
 import type { Preferences } from './preferences'
 
-export type RendererStartOptions = Omit<StartOptions, 'outputDir'> & { name?: string; cameraName?: string | null; device?: { name: string; model: string } }
+export type RendererStartOptions = Omit<StartOptions, 'outputDir'> & { name?: string; cameraName?: string | null; device?: { name: string; model: string }; purpose?: PurposeId }
 
 let projectsFolderPref: () => unknown = () => undefined
 
@@ -199,9 +200,10 @@ export class RecordingService extends EventEmitter {
     const eventsFile = JSON.parse(await readFile(stopped.files.events, 'utf8')) as EventsFile
     const events = normaliseEvents(eventsFile, stopped.durationMs)
     const camera = stopped.files.camera && stopped.cameraWidth && stopped.cameraHeight ? { width: stopped.cameraWidth, height: stopped.cameraHeight, file: basename(stopped.files.camera) } : undefined
+    const purpose = current.options.purpose ? purposeById(current.options.purpose) : null
     const seed = await this.configSeed?.().catch(() => undefined)
     const project = newProject({
-      ...(seed ? { config: seed } : {}),
+      ...(seed || purpose ? { config: applyPurpose(seed ?? defaultProjectConfig, purpose ?? purposeById('walkthrough')) } : {}),
       id: randomUUID(),
       name: basename(current.projectDir, '.recscene'),
       createdAt: current.createdAt.toISOString(),
@@ -213,7 +215,9 @@ export class RecordingService extends EventEmitter {
       ...(stopped.files.deviceAudio ? { deviceAudio: { file: basename(stopped.files.deviceAudio) } } : {}),
       systemAudio: stopped.systemAudio ?? current.options.systemAudio ?? false,
       events,
-      flags: current.session.flags
+      flags: current.session.flags,
+      // Specs 102–103 and the purpose: the preferred level, scaled by the purpose, or none.
+      autoZoomLevel: purpose ? purposeZoomLevel(purpose, this.autoZoomLevel()) : this.autoZoomLevel()
     })
     const projectFile = join(current.projectDir, 'project.json')
     await writeFile(projectFile, JSON.stringify(project, null, 2))
