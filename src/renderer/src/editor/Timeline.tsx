@@ -15,6 +15,8 @@ import { outputToSource } from '@core/editor/clips'
 import type { Project } from '@core/project'
 import { formatClock } from '@core/recordingPicker'
 import type { RecordingMarker } from '@core/recordingSession'
+import type { SceneCard, TimelineMode } from '@core/editor/story'
+import { StoryStrip } from './StoryStrip'
 
 export type TrackId = 'zooms' | 'layouts' | 'masks' | 'shortcuts' | 'captions' | 'voiceovers'
 
@@ -95,6 +97,13 @@ interface Props {
   splitMode: boolean
   onSplitMode: (on: boolean) => void
   onSplitAt: (outputMs: number, target: CutTarget) => void
+  /** Design system: the Story strip of scene cards is the default view of time; Tracks is the lane view behind it. */
+  mode: TimelineMode
+  onMode: (mode: TimelineMode) => void
+  cards: SceneCard[]
+  screenUrl: string | null
+  /** A cut card's Restore extends the neighbouring clip back over the removed span. */
+  onRestoreCard: (card: SceneCard) => void
 }
 
 const TRACKS: { id: TrackId; name: string; color: string; key: string; forced?: boolean }[] = [
@@ -108,7 +117,7 @@ const TRACKS: { id: TrackId; name: string; color: string; key: string; forced?: 
 
 /** The timeline (specs 50–51, 58–62, 80–87): toolbar, ruler, clips with trim handles, tracks, waveform, playhead. */
 export function Timeline(props: Props): React.JSX.Element {
-  const { project, clips, typing, maskShifts, splitMode, onSplitMode, onSplitAt, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction } = props
+  const { project, clips, typing, maskShifts, splitMode, onSplitMode, onSplitAt, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction, mode, onMode, cards, screenUrl, onRestoreCard } = props
   const zoomDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: ZoomRange[]; moved: boolean } | null>(null)
   const layoutDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: CameraLayout[]; moved: boolean } | null>(null)
   const maskDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: Mask[]; moved: boolean } | null>(null)
@@ -149,7 +158,8 @@ export function Timeline(props: Props): React.JSX.Element {
     const ro = new ResizeObserver(([e]) => e && setWidth(Math.max(1, e.contentRect.width)))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [])
+    // The lane mounts again when the view switches from Story to Tracks.
+  }, [mode])
 
   const wantBars = !!micUrl && showWaveform
   useEffect(() => {
@@ -381,6 +391,13 @@ export function Timeline(props: Props): React.JSX.Element {
   return (
     <section aria-label="Timeline" className={`tl${alwaysShowScrollbar ? ' tl--scrollbar' : ''}`}>
       <div className="tl__bar">
+        <div className="seg seg--sm tl__mode" role="group" aria-label="Timeline view">
+          <button type="button" aria-pressed={mode === 'story'} title="Story: one card per scene · T" onClick={() => onMode('story')}>Story</button>
+          <button type="button" aria-pressed={mode === 'tracks'} title="Tracks: zooms, layouts, masks and more on lanes · T" onClick={() => onMode('tracks')}>Tracks</button>
+        </div>
+        {mode === 'story' && <span className="tl__hint muted">Click a scene to inspect it · double-click for its tracks · <kbd>T</kbd></span>}
+        {mode === 'tracks' && <>
+        <span className="tl__sep" aria-hidden="true" />
         <button type="button" className={`tl__tool${cutting ? '' : ' tl__tool--on'}`} aria-pressed={!cutting} aria-label="Select tool" title="Select and drag items" onClick={() => onSplitMode(false)}><Icon name="cursor" size={16} /></button>
         <button type="button" className={`tl__tool${cutting ? ' tl__tool--on' : ''}`} aria-pressed={cutting} aria-label="Split tool" title="Split where you click · hold ⌥ for one cut · C splits at the playhead" onClick={() => onSplitMode(!splitMode)}><Icon name="scissors" size={16} /></button>
         <span className="tl__sep" aria-hidden="true" />
@@ -408,7 +425,19 @@ export function Timeline(props: Props): React.JSX.Element {
           <span className="muted">Timeline zoom</span>
           <input type="range" min={0} max={100} value={zoomToSlider(view, durationMs)} onChange={(e) => setView(sliderToZoom(Number(e.target.value), view, durationMs, timeMs))} />
         </label>
+        </>}
       </div>
+      {mode === 'story' ? (
+        <StoryStrip
+          cards={cards}
+          screenUrl={screenUrl}
+          timeMs={timeMs}
+          selectedClipId={selectedClipId}
+          onSelect={(c) => { if (c.kind === 'clip') { onSelectClip(c.clipId); onSeek(c.outputStartMs) } else onSeek(c.outputStartMs) }}
+          onOpenTracks={(c) => { onSeek(c.outputStartMs); if (c.kind === 'clip') onSelectClip(c.clipId); onMode('tracks') }}
+          onRestore={onRestoreCard}
+        />
+      ) : (
       <div className="tl__body" onWheel={onWheel}>
         <div className="tl__names">
           <div className="tl__ruler-pad" />
@@ -542,6 +571,7 @@ export function Timeline(props: Props): React.JSX.Element {
           )}
         </div>
       </div>
+      )}
     </section>
   )
 }

@@ -3584,3 +3584,209 @@ textarea.input,
   min-height: 26px;
   padding: 0 14px;
 }
+
+/* Story strip (design system step 3): scene cards as the default view of time, Tracks behind a toggle */
+.tl__mode {
+  margin-right: 4px;
+}
+
+.seg.seg--sm {
+  min-height: var(--control-sm);
+  padding: 2px;
+}
+
+.seg.seg--sm button {
+  min-height: 20px;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.tl__hint {
+  font-size: 11px;
+  margin-left: 6px;
+}
+
+.tl__hint kbd {
+  font: 10px/13px var(--font-mono);
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  padding: 0 4px;
+  margin-left: 2px;
+}
+
+.story {
+  display: flex;
+  gap: var(--space-2, 8px);
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 8px 12px;
+  align-items: flex-start;
+  min-height: 0;
+  scrollbar-width: thin;
+}
+
+.scene {
+  flex: none;
+  width: 168px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line);
+  background: var(--panel2);
+  overflow: hidden;
+  text-align: left;
+  cursor: default;
+  position: relative;
+  outline: none;
+  transition: border-color 120ms ease, box-shadow 120ms ease, opacity 120ms ease;
+}
+
+.scene:hover {
+  border-color: var(--line2);
+}
+
+.scene:focus-visible {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+.scene--on {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.scene--now::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 2px;
+  background: var(--accent);
+  z-index: 1;
+}
+
+.scene--cut {
+  opacity: 0.55;
+}
+
+.scene--cut:hover {
+  opacity: 0.85;
+}
+
+.scene__frame {
+  height: 84px;
+  background: var(--stage);
+  position: relative;
+  overflow: hidden;
+}
+
+.scene__frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.scene__frame i {
+  position: absolute;
+  inset: 14px 22px;
+  border-radius: 4px;
+  background: var(--line2);
+}
+
+.scene--cut .scene__frame i {
+  background: repeating-linear-gradient(135deg, var(--line2) 0 6px, transparent 6px 12px);
+}
+
+.scene__frame em {
+  position: absolute;
+  left: 8px;
+  bottom: 6px;
+  font: 10px/14px var(--font-mono);
+  font-style: normal;
+  color: var(--text);
+  background: var(--glass);
+  padding: 1px 5px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+
+.scene__meta {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 56px;
+}
+
+.scene__meta b {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text);
+}
+
+.scene__meta b.muted {
+  font-weight: 500;
+}
+
+.scene__badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  min-height: 15px;
+}
+
+.scene__badges span {
+  font-size: 10px;
+  line-height: 13px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  color: var(--text-on-accent);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.scene__restore {
+  font: inherit;
+  font-size: 10px;
+  line-height: 13px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--line2);
+  background: var(--line2);
+  color: var(--text);
+  font-weight: 500;
+  cursor: default;
+}
+
+.scene__restore:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}
+
+/* Overlays area: Masks | Keystrokes above the shared bodies */
+.panel-body--tabs {
+  padding-bottom: 0;
+}
+
+.panel-body--tabs .seg {
+  width: 100%;
+}
+
+.panel-body--tabs .seg button {
+  flex: 1;
+}
+
+/* Nine one-word areas on a 64 px rail */
+.rail__item {
+  flex: 1 1 56px;
+  max-height: 56px;
+}
+
+.rail__item span {
+  font-size: 10px;
+  letter-spacing: 0;
+}

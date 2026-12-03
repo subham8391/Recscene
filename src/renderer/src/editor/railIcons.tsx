@@ -10,6 +10,7 @@ export const ICONS: Record<string, string> = {
   camera: 'M4 7h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4zM17 10l4-2v8l-4-2',
   background: 'M3 5h18v14H3zM3 15l5-5 4 4 3-3 6 6',
   masks: 'M4 6h16v12H4zM8 10h4v4H8',
+  overlays: 'M4 5h12v10H4zM8 9h12v10H8',
   shortcuts: 'M3 7h18v10H3zM7 11h1M11 11h1M15 11h1M7 14h10',
   captions: 'M4 5h16v14H4zM7 14h6M15 14h2M7 10h2M11 10h6',
   audio: 'M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2',
