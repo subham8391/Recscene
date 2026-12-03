@@ -1,59 +1,138 @@
-/* Design tokens from the Recscene design canvas (docs/design/README.md).
-   Dark is the editor default; light is opted into with data-theme="light". */
+/* Recscene design tokens (the "Recscene Design System" artifact, 2026-12-03; docs/design/README.md).
+   Two themes: Tungsten (dark, the default) and Paper (light, data-theme="light").
+   The new names are the source of truth; the old names below them are aliases kept
+   while the stylesheets move over, so every surface changes at once. */
 :root,
 [data-theme='dark'] {
-  --bg: #0e0f11;
-  --panel: #161719;
-  --panel2: #1c1d21;
-  --line: #2a2b31;
-  --line2: #383943;
-  --text: #ededf2;
-  --text2: #a6a7b1;
-  --text3: #8e8f9a;
-  --accent: #8f79ff;
-  --accentSoft: #2a2546;
-  --onAccent: #0e0f11;
-  --zoom: #8f79ff;
-  --clip: #f2c14e;
-  --layout: #f06a98;
-  --mask: #34bfbf;
-  --shortcut: #5ea0f7;
-  --caption: #45c77f;
-  --voice: #f58d4d;
-  --danger: #e36060;
-  --stage: #07070a;
+  /* surfaces */
+  --bg: #161513;
+  --surface: #1c1a17;
+  --surface-raised: #242220;
+  --surface-overlay: #2b2926;
+  --surface-sunken: #0e0d0c;
+  --glass: rgba(22, 21, 19, 0.72);
+  --border: #2f2c28;
+  --border-strong: #4a463f;
+  /* text */
+  --text: #ece8e1;
+  --text-secondary: #a8a29a;
+  --text-tertiary: #908b83;
+  --text-on-accent: #1a1206;
+  --text-on-record: #2a0a08;
+  /* accent and signals */
+  --accent: #e8a33d;
+  --accent-hover: #f0b152;
+  --accent-soft: #3a2e17;
+  --record: #ff6b5e;
+  --record-soft: #43201d;
+  --success: #5fc98a;
+  --warning: #f2cc60;
+  --danger: #ff8a7e;
+  --danger-soft: #43201d;
+  /* tracks */
+  --track-clip: #cfc9bf;
+  --track-zoom: #a78bfa;
+  --track-layout: #e879f9;
+  --track-mask: #2dd4bf;
+  --track-shortcut: #60a5fa;
+  --track-caption: #4ade80;
+  --track-voice: #fb7185;
+  /* depth */
+  --shadow-sm: none;
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.5);
+  --shadow-stage: 0 30px 80px rgba(0, 0, 0, 0.6);
   color-scheme: dark;
 }
 
 [data-theme='light'] {
-  --bg: #f2f2f5;
-  --panel: #ffffff;
-  --panel2: #f6f6f8;
-  --line: #e2e2e8;
-  --line2: #cfcfd7;
-  --text: #17171b;
-  --text2: #5a5a64;
-  --text3: #6f6f7a;
-  --accent: #5f45f0;
-  --accentSoft: #ece8ff;
-  --onAccent: #ffffff;
-  --zoom: #6f57f2;
-  --clip: #d9a41c;
-  --layout: #df4f80;
-  --mask: #1e9a9a;
-  --shortcut: #2f7fe0;
-  --caption: #2a9d5e;
-  --voice: #e0692a;
-  --danger: #d14343;
-  --stage: #e6e6ec;
+  --bg: #f6f4ef;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --surface-overlay: #ffffff;
+  --surface-sunken: #e9e6df;
+  --glass: rgba(246, 244, 239, 0.72);
+  --border: #e2ded6;
+  --border-strong: #b8b2a7;
+  --text: #1c1b19;
+  --text-secondary: #5e5a53;
+  --text-tertiary: #6b665f;
+  --text-on-accent: #ffffff;
+  --text-on-record: #ffffff;
+  --accent: #b5470f;
+  --accent-hover: #9c3c0b;
+  --accent-soft: #fbead9;
+  --record: #d9382b;
+  --record-soft: #fde3df;
+  --success: #1e8e4f;
+  --warning: #9a6700;
+  --danger: #c62b1f;
+  --danger-soft: #fde3df;
+  --track-clip: #6b665f;
+  --track-zoom: #6d4fd6;
+  --track-layout: #c026a3;
+  --track-mask: #0f8f82;
+  --track-shortcut: #1d6fd6;
+  --track-caption: #1e8e4f;
+  --track-voice: #d9385a;
+  --shadow-sm: 0 1px 2px rgba(28, 27, 25, 0.08), 0 0 0 1px rgba(28, 27, 25, 0.04);
+  --shadow-md: 0 6px 20px rgba(28, 27, 25, 0.12), 0 0 0 1px rgba(28, 27, 25, 0.05);
+  --shadow-lg: 0 24px 64px rgba(28, 27, 25, 0.18);
+  --shadow-stage: 0 30px 80px rgba(28, 27, 25, 0.25);
   color-scheme: light;
 }
 
 :root {
-  --font: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --radius: 8px;
-  --rail-w: 68px;
-  --inspector-w: 312px;
-  --timeline-h: 236px;
+  /* aliases: the names the stylesheets still use, mapped onto the system */
+  --panel: var(--surface);
+  --panel2: var(--surface-raised);
+  --line: var(--border);
+  --line2: var(--border-strong);
+  --text2: var(--text-secondary);
+  --text3: var(--text-tertiary);
+  --accentSoft: var(--accent-soft);
+  --onAccent: var(--text-on-accent);
+  --zoom: var(--track-zoom);
+  --clip: var(--track-clip);
+  --layout: var(--track-layout);
+  --mask: var(--track-mask);
+  --shortcut: var(--track-shortcut);
+  --caption: var(--track-caption);
+  --voice: var(--track-voice);
+  --stage: var(--surface-sunken);
+
+  /* type */
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-display: 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --font: var(--font-sans);
+
+  /* spacing (4 px grid) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+
+  /* radii: concentric, chips 4 · controls 6 · cards 8 · panels 12 · windows 16 */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+  --radius: var(--radius-md);
+
+  /* sizes */
+  --row: 28px;
+  --control: 32px;
+  --control-sm: 24px;
+  --target: 44px;
+  --rail-w: 68px; /* 64 once the areas take one-word names (the Story strip step) */
+  --inspector-w: 320px;
+  --timeline-h: 232px;
   --titlebar-h: 48px;
 }

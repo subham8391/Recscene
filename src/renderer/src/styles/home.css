@@ -195,8 +195,8 @@
   padding: 0 16px;
   border: 0;
   border-radius: 18px;
-  background: #e0393e;
-  color: #fff;
+  background: var(--record);
+  color: var(--text-on-record);
   font: inherit;
   font-weight: 700;
   display: flex;

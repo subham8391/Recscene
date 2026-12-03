@@ -12,7 +12,7 @@ The complete UI lives in `design/canvas/` as a Claude Design canvas (31 artboard
 - **Remaining areas (row 4)** — Clips, Shortcuts, Captions and Enhance (4.1.0: clarity, loupe, looks and LUT studio, fillers, voiceover) panels; the Presets popover; the recording flow (area selection with saved sizes, countdown, floating widget, menu bar item, speaker notes, permissions); the shared video web page with comments; Settings › Account with the trial, expired, refunded and signed-out states as a tweak.
 
 ## Tokens
-Mirrored exactly in `src/renderer/src/styles/tokens.css`. Font: Inter. Accent `#5F45F0` light / `#8F79FF` dark. Track colours: zoom, clip, layout, mask, shortcut, caption, voice — each pair differs in lightness so it survives greyscale.
+`src/renderer/src/styles/tokens.css` now carries the new system's tokens (Tungsten dark `#161513` with the amber accent `#e8a33d`, Paper light `#f6f4ef` with `#b5470f`; system font; mono timecodes; spacing, radii, shadows and sizes), with the canvas's old names kept as aliases until the stylesheets move over. The boards below still show the previous palette (Inter, accent `#5F45F0` / `#8F79FF`) and are redrawn in the last migration step.
 
 ## Breakpoints
 | Device | Size | Rail | Inspector | Timeline |
