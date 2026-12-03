@@ -1,5 +1,7 @@
 # Recscene design
 
+> **2026-12-03:** a redesign direction and its design system (Tungsten and Paper themes, the three verbs, the Story strip, the Director) is proposed at https://claude.ai/artifact/LhP8QZ4x9fPpbTbURVdXDv, with the research in `docs/research/2026-12-03-redesign/`. The canvas below is the current, Screen-Studio-parity design; the boards are redrawn from the new system once the owner approves the direction (DECISIONS.md).
+
 The complete UI lives in `design/canvas/` as a Claude Design canvas (31 artboards). The same canvas is published at https://claude.ai/artifact/TNgyi7613cUPzPLpf3iWDp (private; ask the owner for access).
 
 ## Boards
