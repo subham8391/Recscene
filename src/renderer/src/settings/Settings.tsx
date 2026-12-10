@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { analyticsSub } from '@core/analytics'
 import { AI_KEY_SUB } from '@core/editor/aiVoice'
+import { DIRECTOR_DEFAULT_MODEL, DIRECTOR_SUB } from '@core/editor/director'
 import { ACTIONS, formatShortcut } from '@core/editor/actions'
 import { acceleratorFromEvent, EDITOR_SHORTCUT_IDS, effectiveGlobalShortcut, GLOBAL_SHORTCUTS, isValidEmail, RESET_CONFIRM, SETTINGS_TABS, shortcutConflict, TAB_LABELS, withOverrides, type AppSettings, type SettingsTab } from '@core/settings'
 import { AccountTab } from './AccountTab'
@@ -45,6 +46,11 @@ export function Settings(): React.JSX.Element {
     void window.recscene.aiVoice.setKey(aiKey).then((state) => { setAiKeyState(state); setAiKey(''); setNote(state.set ? 'API key saved' : 'API key removed') }).catch((e: unknown) => setNote(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)))
   }
   const [presets, setPresets] = useState<{ id: string; name: string }[]>([])
+  const [directorNote, setDirectorNote] = useState<string | null>(null)
+  const checkDirector = (): void => {
+    setDirectorNote('Checking…')
+    void window.recscene.director.check().then((r) => setDirectorNote(r.detail)).catch((e: unknown) => setDirectorNote(e instanceof Error ? e.message : String(e)))
+  }
 
   const reload = (): void => {
     void window.recscene.settings.get().then(setSnap)
@@ -197,6 +203,18 @@ export function Settings(): React.JSX.Element {
               <input className="input" type="password" autoComplete="off" placeholder={aiKeyState.set ? 'Paste a new key to replace it' : 'sk-…'} value={aiKey} onChange={(e) => setAiKey(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') saveAiKey() }} />
               <button type="button" className="sel" disabled={!aiKey && !aiKeyState.set} onClick={saveAiKey}>{aiKey || !aiKeyState.set ? 'Save' : 'Remove'}</button>
             </Row>
+            <Row label="Director" sub={DIRECTOR_SUB}>
+              <Seg value={s.directorProvider} options={[{ v: 'local', l: 'Local · Ollama' }, { v: 'openai', l: 'OpenAI' }]} onChange={(v) => { set({ directorProvider: v }); setDirectorNote(null) }} />
+            </Row>
+            <Row label="Director model" sub={`Empty uses ${DIRECTOR_DEFAULT_MODEL[s.directorProvider]}.`}>
+              <input className="input" placeholder={DIRECTOR_DEFAULT_MODEL[s.directorProvider]} value={s.directorModel} onChange={(e) => setSnap({ ...snap, directorModel: e.target.value })} onBlur={(e) => set({ directorModel: e.target.value.trim() })} onKeyDown={(e) => { if (e.key === 'Enter') set({ directorModel: (e.target as HTMLInputElement).value.trim() }) }} />
+            </Row>
+            {s.directorProvider === 'local' && (
+              <Row label="Local server" sub="Where Ollama answers. Nothing leaves this Mac.">
+                <input className="input" placeholder="http://127.0.0.1:11434" value={s.directorLocalUrl} onChange={(e) => setSnap({ ...snap, directorLocalUrl: e.target.value })} onBlur={(e) => set({ directorLocalUrl: e.target.value.trim() || 'http://127.0.0.1:11434' })} />
+              </Row>
+            )}
+            <Row label="Check the Director" sub={directorNote ?? 'Asks the chosen model whether it is ready.'}><button type="button" className="sel" onClick={checkDirector}>Check</button></Row>
             <Row label="Share diagnostics info" sub="App version, macOS, Mac model, camera and mic names, permissions. Copied to the clipboard."><button type="button" className="sel" onClick={() => void window.recscene.settings.copyDiagnostics().then(() => setNote('Diagnostics information copied to the clipboard'))}>Copy report</button></Row>
             <Row label="Log level" sub="What the app writes to ~/Library/Logs/Recscene/recscene.log (5 MB, two backups)."><Seg value={s.logLevel} options={[{ v: 0, l: 'Errors' }, { v: 1, l: 'Warnings' }, { v: 2, l: 'Info' }, { v: 3, l: 'Debug' }]} onChange={(v) => set({ logLevel: v })} /></Row>
             <Row label="Open log folder" sub="recscene.log and its two backups."><button type="button" className="sel" onClick={() => void window.recscene.settings.openLogs()}>Open</button></Row>

@@ -3952,3 +3952,110 @@ textarea.input,
   background: var(--panel);
   color: var(--text);
 }
+
+/* The Director (design system step 6): plan rows in the ⌘K bar */
+.cmd__scope {
+  flex: none;
+  font-size: 11px;
+  line-height: 20px;
+  padding: 0 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accentSoft);
+  color: var(--text);
+}
+
+.cmd__thinking {
+  flex: none;
+  font-size: 11px;
+}
+
+.cmd__row--ask {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.plan {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 14px;
+  overflow: auto;
+}
+
+.plan__head {
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+
+.plan__answer {
+  margin: 0;
+  font-size: 13px;
+}
+
+.plan__row {
+  display: grid;
+  grid-template-columns: 56px auto minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row);
+}
+
+.plan__time {
+  font: 11px var(--font-mono);
+  color: var(--text3);
+}
+
+.plan__chip {
+  font-size: 10px;
+  line-height: 13px;
+  padding: 1px 6px;
+  border-radius: 3px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.plan__text {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.plan__x {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text3);
+  font: 15px/1 inherit;
+  cursor: default;
+}
+
+.plan__x:hover {
+  background: var(--panel2);
+  color: var(--text);
+}
+
+.plan__errors,
+.plan__error {
+  margin: 4px 0 0;
+  font-size: 11px;
+}
+
+.plan__error {
+  padding: 8px 10px;
+  color: var(--record);
+}
+
+.cmd__foot--plan {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--panel2);
+}
+
+.cmd__promise {
+  margin-left: auto;
+  font-size: 11px;
+}
