@@ -1,6 +1,10 @@
 # Design audit
 
-Compares the running app with the canvas boards, state by state.
+Compares the running app with the boards drawn from the design system (`design/system/boards/`), state by state.
+
+**System boards (2026-12-10):** `system-board.sh <Board> <out-dir>` renders `design/system/boards/<Board>.html` headlessly in both themes, screenshots them and dumps the dark inventory as `<Board>.json`. `states.sh` walks the app (it needs `AUDIT_PROJECT` and `AUDIT_DIR`), screenshots every state into `$AUDIT_DIR/audit/`, runs `audit.mjs` on each, and dumps inventories for the states the boards cover (`story`, `item-clip`, `export`, `picker-display`, `settings-Advanced`). Then `compare.mjs boards/EditorStory.json audit/story.json` and so on. The walk restores the appearance preference it changes.
+
+The older steps below render the previous canvas and still work.
 
 1. Render the boards: copy `design/canvas/*.dc.html` into a folder with the canvas runtime saved as `support.js` (the artifact's `artifact-type/dc-runtime.js`), then screenshot each with headless Chrome at 1300×820.
 2. `AUDIT_PROJECT="…/Some.recscene" ./scripts/design-audit/states.sh` builds the app, launches it with `--remote-debugging-port=9222`, walks every board state (home, each rail section, each selected item, export, presets, ⌘K, shortcuts guide, crop, light theme, settings tabs, picker tabs and menus), screenshots each into `.audit/` and runs `audit.mjs` on the DOM: clipped text, children overflowing their parent, overlapping siblings, buttons inside buttons, tiny targets, broken images. Findings land in `.audit/audit.log`.

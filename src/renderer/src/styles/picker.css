@@ -1054,3 +1054,60 @@ html[data-route='campreview'] body {
 .hint--purpose {
   margin-top: 6px;
 }
+
+/* Design audit against the system boards (2026-12-10): option capsules at 24, body-strong values, a 32 px Record capsule */
+.purpose {
+  display: inline-flex;
+  align-items: center;
+  line-height: 16px;
+}
+
+.pill {
+  height: var(--control-sm, 24px);
+  padding: 0 10px;
+  border-radius: var(--radius-pill, 999px);
+  background: transparent;
+  line-height: 22px;
+}
+
+.pill--on {
+  background: var(--accentSoft);
+}
+
+.device__label {
+  color: var(--text2);
+}
+
+.device__value {
+  font-weight: 600;
+}
+
+.record {
+  height: var(--control);
+  padding: 0 18px 0 14px;
+  border-radius: var(--radius-pill, 999px);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.record__dot {
+  width: 10px;
+  height: 10px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  line-height: 16px;
+}
+
+.hint {
+  line-height: 14px;
+}
+
+.device__label {
+  line-height: 14px;
+}
+
+.panel__status {
+  line-height: 14px;
+}

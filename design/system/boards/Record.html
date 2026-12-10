@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Record</title>
+<link rel="stylesheet" href="../../../src/renderer/src/styles/tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<link rel="stylesheet" href="../board.css">
+<script>if (location.search.includes('light')) document.documentElement.dataset.theme = 'light'</script>
+</head>
+<body class="rs">
+<div class="desktop">
+  <div class="picker" role="dialog" aria-label="New recording">
+    <div class="picker-head"><b>New recording</b><span class="rs-quiet">⇧⌘R opens this anywhere</span><span style="flex:1"></span><button class="rs-btn rs-btn--ghost rs-btn--sm" aria-label="Recording settings">⚙</button><button class="toast-close" aria-label="Close">×</button></div>
+    <div class="picker-body">
+      <div class="rs-tiles" role="tablist" aria-label="Recording source">
+        <button class="rs-tile" role="tab" aria-selected="true"><svg viewBox="0 0 24 24"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></svg>Display</button>
+        <button class="rs-tile" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M3 5h18v14H3zM3 9h18"/></svg>Window</button>
+        <button class="rs-tile" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M4 4h4M16 4h4M4 20h4M16 20h4M4 4v4M4 16v4M20 4v4M20 16v4"/></svg>Area</button>
+        <button class="rs-tile" role="tab" aria-selected="false"><svg viewBox="0 0 24 24"><path d="M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2"/></svg>Device</button>
+      </div>
+      <p class="hint">Records this whole display, full-screen apps included. Open the picker on another display to record that one.</p>
+      <div class="rs-row" role="radiogroup" aria-label="What the video is for"><span class="rs-muted" style="font-size:12px;font-weight:600">For</span>
+        <div class="rs-purposes"><button class="rs-purpose" role="radio" aria-pressed="true">Walkthrough</button><button class="rs-purpose" role="radio" aria-pressed="false">Product demo</button><button class="rs-purpose" role="radio" aria-pressed="false">Bug report</button><button class="rs-purpose" role="radio" aria-pressed="false">Social clip</button><button class="rs-purpose" role="radio" aria-pressed="false">Plain</button></div>
+      </div>
+      <p class="hint">Balanced zooms · camera overlay · captions · YouTube · everything stays editable in the editor</p>
+      <div class="rs-row"><span class="rs-chip">Main display · 1800×1169 @2x</span><span class="rs-chip" style="border-color:var(--accent)">Display 2 · 1920×1080 @2x · this one</span></div>
+      <div class="device-cards">
+        <div class="device" aria-pressed="false"><span class="ico" style="background:linear-gradient(135deg,#c9a07a,#8a5a3a)"></span><span><small>Camera</small><b>Not recorded</b></span></div>
+        <div class="device" aria-pressed="true"><span class="ico"></span><span><small>Microphone</small><b>Default mic</b></span></div>
+        <div class="device" aria-pressed="true"><span class="ico"></span><span><small>System audio</small><b>All apps</b></span></div>
+      </div>
+      <div class="rs-row">
+        <button class="rs-purpose">Countdown · No countdown ▾</button><button class="rs-purpose" aria-pressed="true">Highlight recorded area</button><button class="rs-purpose">Speaker notes ⌥⌘.</button><button class="rs-purpose">Hide desktop icons</button><button class="rs-purpose" aria-pressed="true">Quick export widget</button>
+      </div>
+    </div>
+    <div class="picker-foot">
+      <span>Permissions: Screen ✓ · Camera ○ · Keystrokes ✗ · Mic ✓<br>Free space 87 GB · mic on · system audio on · camera off</span>
+      <span style="flex:1"></span>
+      <button class="rs-btn rs-btn--record">Record <span class="rs-kbd">↩</span></button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

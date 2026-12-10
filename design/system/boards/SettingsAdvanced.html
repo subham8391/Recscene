@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings · Advanced</title>
+<link rel="stylesheet" href="../../../src/renderer/src/styles/tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<link rel="stylesheet" href="../board.css">
+<script>if (location.search.includes('light')) document.documentElement.dataset.theme = 'light'</script>
+</head>
+<body class="rs">
+<div class="settings" role="dialog" aria-label="Settings">
+  <nav class="settings-tabs" aria-label="Settings tabs">
+    <button aria-pressed="false"><i class="rs-dot" style="background:var(--text-tertiary)"></i>General</button>
+    <button aria-pressed="false"><i class="rs-dot" style="background:var(--danger)"></i>Recording</button>
+    <button aria-pressed="false"><i class="rs-dot" style="background:var(--accent)"></i>Editing</button>
+    <button aria-pressed="false"><i class="rs-dot" style="background:var(--track-clip)"></i>Shortcuts</button>
+    <button aria-pressed="true"><i class="rs-dot" style="background:var(--text-tertiary)"></i>Advanced</button>
+    <button aria-pressed="false"><i class="rs-dot" style="background:var(--track-caption)"></i>Experimental</button>
+    <button aria-pressed="false"><i class="rs-dot" style="background:var(--text-tertiary)"></i>Account</button>
+  </nav>
+  <div class="settings-main">
+    <h2>Advanced</h2>
+    <div class="srow"><div><b>Diagnostic email</b><small>For contact purposes with the support team.</small></div><input class="rs-input" placeholder="you@example.com"></div>
+    <div class="srow"><div><b>AI voice-over API key</b><small>Your own OpenAI API key, kept encrypted on this Mac. AI voice-overs send only the text you type.</small></div><div class="rs-row" style="flex-wrap:nowrap"><input class="rs-input" type="password" placeholder="sk-…"><button class="rs-btn rs-btn--ghost">Save</button></div></div>
+    <div class="srow"><div><b>Director</b><small>Turns a sentence in ⌘K into a plan of changes, applied as one undo. Local runs on this Mac through Ollama and nothing leaves it; OpenAI uses the voice-over key above.</small></div><div class="rs-seg" role="group"><button aria-pressed="true">Local · Ollama</button><button aria-pressed="false">OpenAI</button></div></div>
+    <div class="srow"><div><b>Director model</b><small>Empty uses llama3.1.</small></div><input class="rs-input" placeholder="llama3.1"></div>
+    <div class="srow"><div><b>Local server</b><small>Where Ollama answers. Nothing leaves this Mac.</small></div><input class="rs-input" placeholder="http://127.0.0.1:11434"></div>
+    <div class="srow"><div><b>Check the Director</b><small>Asks the chosen model whether it is ready.</small></div><button class="rs-btn rs-btn--ghost">Check</button></div>
+    <div class="srow"><div><b>Log level</b><small>What the app writes to ~/Library/Logs/Recscene/recscene.log (5 MB, two backups).</small></div><div class="rs-seg" role="group"><button aria-pressed="false">Errors</button><button aria-pressed="false">Warnings</button><button aria-pressed="true">Info</button><button aria-pressed="false">Debug</button></div></div>
+    <div class="srow"><div><b>Debug exports</b><small>A panel in the export dialog with the frame index, render time and encoder queue.</small></div><button class="rs-switch" role="switch" aria-checked="false" aria-label="Debug exports"></button></div>
+  </div>
+</div>
+</body>
+</html>

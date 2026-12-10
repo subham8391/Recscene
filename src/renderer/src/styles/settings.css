@@ -271,3 +271,47 @@
 .settings .seg button {
   white-space: nowrap;
 }
+
+/* Design audit against the system boards (2026-12-10): rows 28, body-strong labels, controls at 32 */
+.settings__tab {
+  height: var(--row);
+  border-radius: var(--radius-sm);
+}
+
+.srow {
+  padding: 8px 0;
+}
+
+.srow__lbl b {
+  font-weight: 600;
+}
+
+.srow__lbl small {
+  line-height: 14px;
+  color: var(--text2);
+}
+
+.sel {
+  height: var(--control);
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+}
+
+.settings .seg {
+  padding: 2px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+}
+
+.settings .seg button {
+  height: 26px;
+  border-radius: 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.settings .seg button[aria-pressed='true'] {
+  background: var(--surface-raised);
+  color: var(--text);
+  box-shadow: var(--shadow-sm);
+}

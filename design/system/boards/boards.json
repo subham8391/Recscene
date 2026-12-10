@@ -1,0 +1,40 @@
+{
+  "boards": [
+    {
+      "file": "EditorStory.html",
+      "title": "Editor \u00b7 Story",
+      "state": "panel-Look"
+    },
+    {
+      "file": "EditorTracks.html",
+      "title": "Editor \u00b7 Tracks",
+      "state": "item-clip"
+    },
+    {
+      "file": "Summary.html",
+      "title": "Summary toast",
+      "state": "fresh project open"
+    },
+    {
+      "file": "Director.html",
+      "title": "Director plan",
+      "state": "command-menu with a plan"
+    },
+    {
+      "file": "Share.html",
+      "title": "Share",
+      "state": "export"
+    },
+    {
+      "file": "Record.html",
+      "title": "Record",
+      "state": "picker-display"
+    },
+    {
+      "file": "SettingsAdvanced.html",
+      "title": "Settings \u00b7 Advanced",
+      "state": "settings-Advanced"
+    }
+  ],
+  "light": "append ?light to a board\u2019s URL"
+}
