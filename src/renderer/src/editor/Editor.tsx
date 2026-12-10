@@ -91,6 +91,8 @@ import { Stage, type StageHandle } from './Stage'
 import { Timeline, type TrackId, type TrackVisibility } from './Timeline'
 import { Disclosure } from './Disclosure'
 import { sceneCards, TIMELINE_MODE_KEY, timelineModeFrom, type SceneCard, type TimelineMode } from '@core/editor/story'
+import { isFreshRecording, openingSummary, passSummary, withoutAutomaticChanges, type Summary } from '@core/editor/summary'
+import { Toasts, type PlainToast } from './Toast'
 import { ZoomPanel } from './ZoomPanel'
 import { useEditorPrefs } from './useEditorPrefs'
 
@@ -140,6 +142,9 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [speedOpen, setSpeedOpen] = useState(false)
   const [aspectOpen, setAspectOpen] = useState(false)
   const [saved, setSaved] = useState<{ at: string | null; dirty: boolean; toast: string | null }>({ at: opened.project.lastSavedAt ?? null, dirty: false, toast: null })
+  const [toast, setToast] = useState<PlainToast | null>(null)
+  // Design system (Toast): the summary card when a fresh recording opens, and after an Enhance pass or a Director plan.
+  const [summary, setSummary] = useState<Summary | null>(() => (isFreshRecording(opened.project) ? openingSummary(opened.project) : null))
   const [sourceDurationMs, setSourceDurationMs] = useState(opened.project.recording.durationMs)
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null)
   const [draftClips, setDraftClips] = useState<Clip[] | null>(null)
@@ -414,10 +419,9 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     const content = subtitleFile(timedCues(cues, clips), format)
     void window.recscene.captions.exportFile(format, content, project.name).then((p) => p && notify('Transcript exported'))
   }
-  const notify = (toast: string): void => {
-    setSaved((s) => ({ ...s, toast }))
-    window.setTimeout(() => setSaved((s) => (s.toast === toast ? { ...s, toast: null } : s)), 2000)
-  }
+  const notify = (text: string, action?: PlainToast['action']): void => setToast(action ? { text, action } : { text })
+  const summarise = (text: string): void => setSummary(passSummary(text))
+  const clearToast = useCallback(() => setToast(null), [])
   const applyTyping = (group: TypingGroup, speed: number): void => {
     const r = applyTypingSuggestion(clips, group, speed)
     edit({ ...project, clips: r.clips, config: { ...project.config, resolvedTypingSuggestions: [...project.config.resolvedTypingSuggestions, group.startMs] } })
@@ -766,14 +770,14 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           const ranges = fillerRanges(project.transcript.words, clips)
           if (ranges.length === 0) return notify('No filler words to remove')
           setClips(cutRanges(clips, ranges))
-          return notify(`Transcript fillers removed (${ranges.length})`)
+          return summarise(`Removed ${ranges.length} filler word${ranges.length === 1 ? '' : 's'} from the video.`)
         }
         case 'tightenPauses': {
           if (!project.transcript) return
           const pauses = longPauses(project.transcript.words, clips)
           if (pauses.length === 0) return notify('No long pauses')
           setClips([...pauses].sort((a, b) => b.startMs - a.startMs).reduce((c, p) => tightenPause(c, p), clips))
-          return notify(`Transcript pauses tightened (${pauses.length})`)
+          return summarise(`Tightened ${pauses.length} long pause${pauses.length === 1 ? '' : 's'}.`)
         }
         case 'save': return void save()
         case 'saveAs': return void window.recscene.project.saveAs(project)
@@ -960,6 +964,17 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
             {notice} <button type="button" className="btn btn--ghost" onClick={onDismissNotice}>Dismiss</button>
           </p>
         )}
+        <Toasts
+          toast={toast}
+          onToastDone={clearToast}
+          summary={summary}
+          onSummaryClose={() => setSummary(null)}
+          onSummaryAction={(id) => {
+            if (id === 'review') { setTimelineMode('story'); setPanel('zooms'); run('closeSidebarItem') }
+            else if (id === 'undoAll') { edit(withoutAutomaticChanges(project)); setSummary(null); notify('Automatic changes removed', { label: 'Redo', run: () => run('redo') }) }
+            else if (id === 'undo') { run('undo'); setSummary(null) }
+          }}
+        />
         <Stage
           faces={wantFaces ? faces : []}
               lut={activeLut}
@@ -1175,7 +1190,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
                 const pauses = longPauses(project.transcript.words, clips)
                 const cut = cutRanges(clips, ranges)
                 setClips([...longPauses(project.transcript.words, cut)].sort((a, b) => b.startMs - a.startMs).reduce((c, p) => tightenPause(c, p), cut))
-                notify(`Removed ${ranges.length} fillers and tightened ${pauses.length} pauses`)
+                summarise(`Removed ${ranges.length} filler${ranges.length === 1 ? '' : 's'} and tightened ${pauses.length} pause${pauses.length === 1 ? '' : 's'}.`)
               }}
               onAction={run}
               onImportLut={importLut}
