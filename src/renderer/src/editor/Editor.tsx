@@ -92,6 +92,8 @@ import { Timeline, type TrackId, type TrackVisibility } from './Timeline'
 import { Disclosure } from './Disclosure'
 import { sceneCards, TIMELINE_MODE_KEY, timelineModeFrom, type SceneCard, type TimelineMode } from '@core/editor/story'
 import { isFreshRecording, openingSummary, passSummary, withoutAutomaticChanges, type Summary } from '@core/editor/summary'
+import { applyPlan, describeStep, directorPromise, directorSettingsFrom, planSummaryText, projectBrief, type DirectorScope, type DirectorSettings, type PlanStep } from '@core/editor/director'
+import { shareTarget } from '@core/editor/shareTargets'
 import { Toasts, type PlainToast } from './Toast'
 import { ZoomPanel } from './ZoomPanel'
 import { useEditorPrefs } from './useEditorPrefs'
@@ -139,6 +141,9 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [timelineMode, setTimelineModeState] = useState<TimelineMode>(() => { try { return timelineModeFrom(localStorage.getItem(TIMELINE_MODE_KEY)) } catch { return 'story' } })
   const setTimelineMode = useCallback((m: TimelineMode) => { setTimelineModeState(m); try { localStorage.setItem(TIMELINE_MODE_KEY, m) } catch { /* private mode */ } }, [])
   const [overlay, setOverlay] = useState<'command' | 'guide' | null>(null)
+  /** The Director's Preview: the plan applied to a copy, shown but never recorded. */
+  const [previewProject, setPreviewProject] = useState<Project | null>(null)
+  const [director, setDirector] = useState<DirectorSettings>(() => directorSettingsFrom({}))
   const [speedOpen, setSpeedOpen] = useState(false)
   const [aspectOpen, setAspectOpen] = useState(false)
   const [saved, setSaved] = useState<{ at: string | null; dirty: boolean; toast: string | null }>({ at: opened.project.lastSavedAt ?? null, dirty: false, toast: null })
@@ -225,15 +230,16 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const lastTick = useRef<number | null>(null)
   const timeRef = useRef(0)
 
-  const clips = draftClips ?? project.clips
-  const zooms = draftZooms ?? project.zooms
+  const base = previewProject ?? project
+  const clips = draftClips ?? base.clips
+  const zooms = draftZooms ?? base.zooms
   const selectedZoom = zooms.find((z) => z.id === selectedZoomId) ?? null
   const selectedZoomIndex = selectedZoom ? zooms.indexOf(selectedZoom) : -1
-  const layouts = draftLayouts ?? project.layouts
+  const layouts = draftLayouts ?? base.layouts
   const selectedLayout = layouts.find((l) => l.id === selectedLayoutId) ?? null
   const selectedLayoutIndex = selectedLayout ? layouts.indexOf(selectedLayout) : -1
   const hasCamera = !!opened.media.camera && !!project.recording.camera
-  const masks = draftMasks ?? project.masks
+  const masks = draftMasks ?? base.masks
   // Spec 197: after edits settle, sample every mask's range; a new edit cancels a run in progress.
   const maskKey = project.masks.map((m) => `${m.id}:${m.sourceStartMs}:${m.sourceEndMs}:${m.region.x}:${m.region.y}:${m.region.width}:${m.region.height}`).join('|')
   useEffect(() => {
@@ -254,7 +260,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   }, [detectShift, maskKey, opened.media.screen])
   const selectedMask = masks.find((m) => m.id === selectedMaskId) ?? null
   const selectedMaskIndex = selectedMask ? masks.indexOf(selectedMask) : -1
-  const voiceOvers = draftVoiceOvers ?? project.voiceOvers
+  const voiceOvers = draftVoiceOvers ?? base.voiceOvers
   const selectedVoiceOver = voiceOvers.find((v) => v.id === selectedVoiceOverId) ?? null
   const selectedVoiceOverIndex = selectedVoiceOver ? voiceOvers.indexOf(selectedVoiceOver) : -1
   const voiceUrl = useCallback((file: string) => opened.media.screen.replace(/[^/]+$/, encodeURIComponent(file)), [opened.media.screen])
@@ -270,7 +276,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     window.recscene.project.matte().then((file) => setMatteFile(file)).catch((e: unknown) => setMatteError((e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')))
   }, [cutoutInUse])
   const matteUrl = matteFile ? voiceUrl(matteFile) : null
-  const shownProject = draftZooms || draftLayouts || draftMasks ? { ...project, zooms: draftZooms ?? project.zooms, layouts: draftLayouts ?? project.layouts, masks: draftMasks ?? project.masks } : project
+  const shownProject = draftZooms || draftLayouts || draftMasks ? { ...base, zooms: draftZooms ?? base.zooms, layouts: draftLayouts ?? base.layouts, masks: draftMasks ?? base.masks } : base
   const durationMs = outputDurationMs(clips)
   const sourceMs = outputToSource(clips, preview ?? pb.timeMs)
   const currentClip = clipAtOutput(clips, pb.timeMs)?.clip ?? null
@@ -283,7 +289,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   }, [pb.timeMs])
 
   useEffect(() => {
-    void window.recscene.prefs.get().then((raw) => setDefaultZoomLevel(appPrefsFrom(raw).defaultZoomLevel ?? 2))
+    void window.recscene.prefs.get().then((raw) => { setDefaultZoomLevel(appPrefsFrom(raw).defaultZoomLevel ?? 2); setDirector(directorSettingsFrom(raw)) })
+    return window.recscene.prefs.onChanged((next) => setDirector(directorSettingsFrom(next as unknown as Record<string, unknown>)))
   }, [])
 
   // Specs 218–219: the background track's url, from the bundle, the library folder or the project (that one needs main).
@@ -434,8 +441,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const setMasks = (next: Mask[]): void => edit({ ...project, masks: next })
   const setVoiceOvers = (next: VoiceOver[]): void => edit({ ...project, voiceOvers: next })
   /** Spec 292: speaks the text at the playhead through the user's provider and lands it on the Voiceovers track. */
-  const generateAiVoiceOver = (text: string, voiceId: string, replace?: VoiceOver): void => {
-    const sourceMsAt = replace ? replace.sourceStartMs : outputToSource(clips, pb.timeMs)
+  const generateAiVoiceOver = (text: string, voiceId: string, replace?: VoiceOver, atSourceMs?: number): void => {
+    const sourceMsAt = replace ? replace.sourceStartMs : atSourceMs ?? outputToSource(clips, pb.timeMs)
     const others = replace ? project.voiceOvers.filter((v) => v.id !== replace.id) : project.voiceOvers
     const error = canStartAt(others, sourceMsAt)
     if (error) return notify(error)
@@ -549,6 +556,45 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const shortcuts = useMemo(() => shortcutEvents(project.recording.keys, project.config), [project.recording.keys, project.config])
   const cards = useMemo(() => sceneCards(clips, sourceDurationMs, { transcript: project.transcript?.words ?? null, zooms, layouts, masks, voiceOvers, captionStarts: cues.map((c) => c.startMs), shortcutTimes: shortcuts.filter(isShown).map((k) => k.timeMs) }), [clips, sourceDurationMs, project.transcript, zooms, layouts, masks, voiceOvers, cues, shortcuts])
   const setShortcutConfig = (next: Project['config']): void => edit({ ...project, config: next })
+
+  // The Director (design system, 5-director): the brief, the plan applied as one edit, Preview on a copy.
+  const directorScope: DirectorScope | null = selectedClip
+    ? { label: 'in this clip', startMs: selectedClip.sourceStartMs, endMs: selectedClip.sourceEndMs }
+    : selectedZoom ? { label: 'in this zoom', startMs: selectedZoom.startMs, endMs: selectedZoom.endMs }
+    : selectedLayout ? { label: 'in this layout', startMs: selectedLayout.sourceStartMs, endMs: selectedLayout.sourceEndMs }
+    : selectedMask ? { label: 'in this mask', startMs: selectedMask.sourceStartMs, endMs: selectedMask.sourceEndMs }
+    : null
+  const planContext = {
+    sourceDurationMs,
+    defaultZoomLevel,
+    fillers: (c: readonly Clip[]): Clip[] => (project.transcript ? cutRanges(c, fillerRangesAt(project.transcript.words, c, project.config.fillerLevel)) : [...c]),
+    pauses: (c: readonly Clip[]): Clip[] => (project.transcript ? [...longPauses(project.transcript.words, c)].sort((a, b) => b.startMs - a.startMs).reduce((acc, p) => tightenPause(acc, p), [...c]) : [...c])
+  }
+  const askDirector = (request: string): ReturnType<typeof window.recscene.director.plan> => window.recscene.director.plan(request, projectBrief(project, sourceDurationMs, sourceMs, directorScope))
+  const applyDirector = (steps: PlanStep[], thenEdit: boolean): void => {
+    setPreviewProject(null)
+    const r = applyPlan(project, steps, planContext)
+    const changed = r.applied.some((st) => st.kind !== 'shareTarget' && st.kind !== 'aiVoice')
+    if (changed) edit(r.project)
+    for (const e of r.effects) {
+      if (e.kind === 'shareTarget') { const t = shareTarget(e.id); if (t.settings) void window.recscene.export.saveSettings(t.settings, false) }
+      else generateAiVoiceOver(e.text, e.voiceId, undefined, Math.max(0, Math.min(sourceDurationMs, e.atMs)))
+    }
+    setSummary({ lead: 'The Director applied the plan.', text: planSummaryText(r.applied, r.skipped), actions: changed ? [{ id: 'review', label: 'Review' }, { id: 'undo', label: 'Undo' }] : [{ id: 'review', label: 'Review' }] })
+    if (thenEdit && changed) {
+      setTimelineMode('tracks')
+      const newZoom = r.project.zooms.find((z) => !project.zooms.some((o) => o.id === z.id))
+      const newLayout = r.project.layouts.find((l) => !project.layouts.some((o) => o.id === l.id))
+      const newMask = r.project.masks.find((m) => !project.masks.some((o) => o.id === m.id))
+      const first = r.applied.map(describeStep).find((d) => d.timeMs !== null)
+      const at = newZoom?.startMs ?? newLayout?.sourceStartMs ?? newMask?.sourceStartMs ?? first?.timeMs ?? null
+      if (at !== null) { const o = sourceToOutput(r.project.clips, at); if (o !== null) setPb((p) => seek(p, o, outputDurationMs(r.project.clips))) }
+      if (newZoom) { setSelectedZoomId(newZoom.id); setSelectedClipId(null); setSelectedLayoutId(null); setSelectedMaskId(null) }
+      else if (newLayout) { setSelectedLayoutId(newLayout.id); setSelectedZoomId(null); setSelectedClipId(null); setSelectedMaskId(null) }
+      else if (newMask) selectMask(newMask.id)
+    }
+  }
+  const previewDirector = (steps: PlanStep[] | null): void => setPreviewProject(steps ? applyPlan(project, steps, planContext).project : null)
 
   const run = useCallback(
     (id: string): void => {
@@ -1439,7 +1485,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           onClose={() => setPresetsOpen(false)}
         />
       )}
-      {overlay && <CommandMenu mode={overlay} actions={withOverrides(ACTIONS, prefs.shortcutOverrides)} onRun={(id) => { setOverlay(null); run(id) }} onClose={() => setOverlay(null)} />}
+      {overlay && <CommandMenu mode={overlay} actions={withOverrides(ACTIONS, prefs.shortcutOverrides)} director={{ scope: directorScope?.label ?? null, promise: directorPromise(director), ask: askDirector, describe: describeStep, formatTime: (ms) => formatTransport(ms).slice(0, -1), onApply: (steps) => applyDirector(steps, false), onEdit: (steps) => applyDirector(steps, true), onPreview: previewDirector }} onRun={(id) => { setOverlay(null); run(id) }} onClose={() => { setOverlay(null); setPreviewProject(null) }} />}
       {lutStudioOpen && <LutStudio onClose={() => setLutStudioOpen(false)} onCreate={(name, cube) => { void window.recscene.project.saveLut(name, cube).then((file) => { edit({ ...project, config: { ...project.config, lut: customLutId(file), lutIntensity: 1 } }); setLutStudioOpen(false); notify('Camera LUT preset created') }).catch((e: unknown) => notify(e instanceof Error ? e.message : String(e))) }} />}
       {snowSeason && snowOn && <Snow paused={exporting} />}
       {exporting && (

@@ -17,6 +17,7 @@ import { LibraryService } from './library'
 import { MusicService } from './music'
 import { AnalyticsService } from './analytics'
 import { AiVoiceService } from './aiVoice'
+import { DirectorService } from './director'
 import { CaptionsService } from './captions'
 import { FacesService } from './faces'
 import { PresetsService } from './presets'
@@ -229,6 +230,7 @@ void app.whenReady().then(() => {
   music = new MusicService(() => projects?.currentDir ?? null)
   captions = new CaptionsService(() => recording!.helper, projects)
   new AiVoiceService(projects)
+  new DirectorService(prefs)
   new FacesService(() => recording!.helper, projects)
   presets = new PresetsService(prefs)
   recording.configSeed = () => presets!.seed()

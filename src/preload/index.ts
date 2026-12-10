@@ -6,6 +6,7 @@ import type { SessionState } from '@core/recordingSession'
 import type { SpeakerNotesPrefs } from '@core/speakerNotes'
 import type { OpenedProject } from '@core/projectFile'
 import type { ExportSettings, ExportTarget } from '@core/editor/exportSettings'
+import type { DirectorReply, ProjectBrief } from '@core/editor/director'
 import type { ProjectSummary, UnfinishedRecording } from '@core/projectsHome'
 import type { MusicTrack } from '@core/editor/audio'
 import type { Transcript, TranscriptMethod, WhisperModel } from '@core/editor/captions'
@@ -138,6 +139,11 @@ const api = {
   /** Spec 256: anonymous usage events; nothing leaves the Mac unless Analytics is on and the build has an endpoint. */
   analytics: {
     feature: (feature: string): Promise<void> => ipcRenderer.invoke('analytics:feature', feature) as Promise<void>
+  },
+  /** Design system (Director): a sentence and the project's structure go to the chosen model; a plan comes back. */
+  director: {
+    plan: (request: string, brief: ProjectBrief): Promise<DirectorReply> => ipcRenderer.invoke('director:plan', request, brief) as Promise<DirectorReply>,
+    check: (): Promise<{ ok: boolean; detail: string }> => ipcRenderer.invoke('director:check') as Promise<{ ok: boolean; detail: string }>
   },
   /** Spec 292: AI voice-overs through the user's own provider key; only the text leaves the Mac. */
   aiVoice: {

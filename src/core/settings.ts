@@ -57,6 +57,10 @@ export interface AppSettings {
   bypassNetworkCertificateValidation: boolean
   betaUpdates: boolean
   onboardingDone: boolean
+  /** Design system (Director): which model turns ⌘K sentences into plans. */
+  directorProvider: 'local' | 'openai'
+  directorModel: string
+  directorLocalUrl: string
 }
 
 export const defaultSettings: AppSettings = {
@@ -98,7 +102,10 @@ export const defaultSettings: AppSettings = {
   diagnosticEmail: '',
   bypassNetworkCertificateValidation: false,
   betaUpdates: false,
-  onboardingDone: false
+  onboardingDone: false,
+  directorProvider: 'local',
+  directorModel: '',
+  directorLocalUrl: 'http://127.0.0.1:11434'
 }
 
 /** Reads the preferences file into the model; anything missing or malformed takes its default. */
@@ -151,7 +158,10 @@ export function settingsFrom(raw: Record<string, unknown>): AppSettings {
     diagnosticEmail: typeof raw['diagnosticEmail'] === 'string' ? (raw['diagnosticEmail'] as string) : '',
     bypassNetworkCertificateValidation: bool('bypassNetworkCertificateValidation'),
     betaUpdates: bool('betaUpdates'),
-    onboardingDone: bool('onboardingDone')
+    onboardingDone: bool('onboardingDone'),
+    directorProvider: raw['directorProvider'] === 'openai' ? 'openai' : 'local',
+    directorModel: typeof raw['directorModel'] === 'string' ? (raw['directorModel'] as string) : '',
+    directorLocalUrl: typeof raw['directorLocalUrl'] === 'string' && (raw['directorLocalUrl'] as string).trim() ? (raw['directorLocalUrl'] as string) : d.directorLocalUrl
   }
 }
 
