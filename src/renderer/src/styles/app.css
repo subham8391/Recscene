@@ -299,3 +299,25 @@ body {
 .notice {
   border-radius: var(--radius-md);
 }
+
+/* Design audit against the system boards (2026-12-10): body 13/16, controls at body size, key chips 10/13 mono */
+body {
+  line-height: 16px;
+}
+
+.btn {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.btn--sm {
+  font-size: 12px;
+}
+
+.btn kbd,
+.btn--ghost kbd,
+.btn--accent kbd {
+  height: 15px;
+  font: 500 10px/13px var(--font-mono);
+  flex: none;
+}

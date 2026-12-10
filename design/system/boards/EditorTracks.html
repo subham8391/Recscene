@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editor · Tracks</title>
+<link rel="stylesheet" href="../../../src/renderer/src/styles/tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<link rel="stylesheet" href="../board.css">
+<script>if (location.search.includes('light')) document.documentElement.dataset.theme = 'light'</script>
+</head>
+<body class="rs">
+<div class="board">
+<header class="rs-titlebar">
+  <span class="rs-name">Story Demo</span><span class="rs-quiet">· unsaved changes</span>
+  <span class="rs-spacer"></span>
+  <div class="rs-seg rs-seg--verbs" role="group" aria-label="Mode"><button aria-pressed="false">Record</button><button aria-pressed="true">Make</button><button aria-pressed="false">Share</button></div>
+  <span class="rs-spacer"></span>
+  <button class="rs-btn rs-btn--ghost">Director <span class="rs-kbd">⌘K</span></button>
+  <button class="rs-btn rs-btn--primary">Export <span class="rs-kbd">⌘E</span></button>
+</header>
+<nav class="rs-rail" aria-label="Editor panels"><button aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/></svg>Look</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5M11 8v6M8 11h6"/></svg>Zooms</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>Cursor</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-2v8l-5-2z"/></svg>Camera</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2"/></svg>Audio</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M7 14h6M15 14h2M7 10h2M11 10h6"/></svg>Captions</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h12v10H4zM8 9h12v10H8z"/></svg>Overlays</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Enhance</button><button aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16"/><path d="M6 9h12M6 14h12"/></svg>Clips</button></nav>
+<main class="stage">
+  <div class="stage-tools">
+    <button class="rs-btn rs-btn--ghost">Auto (16:9) <span class="rs-quiet">▾</span></button>
+    <button class="rs-btn rs-btn--ghost">Crop <span class="rs-kbd">C</span></button>
+    <button class="rs-btn rs-btn--ghost">Presets</button>
+  </div>
+  <div class="stage-canvas"><div class="frame"><i></i></div><div class="stage-badge"><i class="rs-dot" style="background:var(--text-tertiary)"></i>Clip 2 · 1.5×</div></div>
+  
+  <div class="transport">
+    <span class="time">00:00.00</span><span class="total">/ 00:23.86</span>
+    <span class="spacer"></span>
+    <span>⏮</span><span class="play">▶</span><span>⏭</span>
+    <span class="spacer"></span>
+    <span class="rs-quiet">J K L transport · ⌘K command menu · ⌘/ shortcuts</span>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">1×</button>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">⟳</button>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">2160p</button>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">⌘K</button>
+  </div>
+</main>
+<aside class="inspector" aria-label="Inspector">
+  <div class="rs-inspector-head"><i class="rs-dot" style="background:var(--track-clip)"></i><h2>Clip</h2><span class="rs-quiet">2 of 4</span><span class="rs-spacer" style="flex:1"></span><button class="toast-close" aria-label="Close">×</button></div>
+  <div class="rs-section">
+    <h3>Trim</h3>
+    <div class="grid2"><label class="rs-field"><span>Start</span><input class="rs-input rs-mono" value="00:07.20"></label><label class="rs-field"><span>End</span><input class="rs-input rs-mono" value="00:13.80"></label></div>
+    <div class="grid2"><button class="rs-btn rs-btn--ghost">Reset trim</button><button class="rs-btn rs-btn--ghost">Reset all cuts and trims</button></div>
+    <p class="rs-help" style="margin:0">Drag the yellow handles at either end of a clip to trim. ⌘Z undoes a trim.</p>
+  </div>
+  <div class="rs-section">
+    <div class="rs-slider"><div class="rs-hd"><span class="rs-muted" style="font-weight:600;font-size:12px">Playback speed</span><span>1.5×</span></div><input type="range" min="0.5" max="24" value="1.5" style="--pct:6%" aria-label="Playback speed"></div>
+    <div class="rs-seg" role="group" aria-label="Speed"><button aria-pressed="false">1×</button><button aria-pressed="true">1.5×</button><button aria-pressed="false">2×</button><button aria-pressed="false">3×</button><button aria-pressed="false">4×</button></div>
+    <button class="rs-btn rs-btn--ghost">Apply speed to all clips</button>
+    <p class="rs-help" style="margin:0">Above 2× the clip’s audio is muted automatically; the audio track shows it hatched.</p>
+  </div>
+  <div class="rs-section">
+    <h3>Audio for this clip</h3>
+    <div class="rs-slider"><div class="rs-hd"><span class="rs-muted" style="font-weight:600;font-size:12px">Microphone</span><span>100%</span></div><input type="range" min="0" max="100" value="100" style="--pct:100%" aria-label="Microphone"></div>
+    <div class="rs-slider"><div class="rs-hd"><span class="rs-muted" style="font-weight:600;font-size:12px">System audio</span><span>100%</span></div><input type="range" min="0" max="100" value="100" style="--pct:100%" aria-label="System audio"></div>
+  </div>
+</aside>
+<section class="timeline" aria-label="Timeline">
+  <div class="tl-bar">
+    <div class="rs-seg rs-seg--sm" role="group" aria-label="Timeline view"><button aria-pressed="false">Story</button><button aria-pressed="true">Tracks</button></div>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">Select</button><button class="rs-btn rs-btn--ghost rs-btn--sm">Split</button>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm" style="color:var(--track-zoom)">+ Zoom</button><button class="rs-btn rs-btn--ghost rs-btn--sm" style="color:var(--track-mask)">+ Mask</button>
+    <span style="flex:1"></span><span>Timeline zoom</span><input type="range" style="width:120px" aria-label="Timeline zoom">
+  </div>
+  <div class="rs-lanes">
+    <div class="rs-lane"><div class="rs-lane-name"><i class="rs-dot" style="background:var(--track-zoom)"></i>Zooms</div><div class="rs-lane-body"><span class="rs-item" style="left:5%;width:9%;background:var(--track-zoom)">Auto · 180%</span><span class="rs-item" style="left:17%;width:7%;background:var(--track-zoom)">Auto · 160%</span><span class="rs-item rs-item--on" style="left:38%;width:8%;background:var(--track-zoom)">Loupe · Manual · 200%</span><i class="rs-playhead" style="left:30%"></i></div></div>
+    <div class="rs-lane"><div class="rs-lane-name"><i class="rs-dot" style="background:var(--track-clip)"></i>Clips</div><div class="rs-lane-body"><span class="rs-item rs-item--clip" style="left:0;width:27%;background:var(--track-clip);color:var(--text-on-accent)">1× · 00:06</span><span class="rs-item rs-item--clip rs-item--on" style="left:30%;width:19%;background:var(--track-clip);color:var(--text-on-accent)">1.5× · 00:04</span><span class="rs-item rs-item--clip" style="left:49%;width:32%;background:var(--track-clip);color:var(--text-on-accent)">1× · 00:07</span><span class="rs-item rs-item--clip" style="left:81%;width:10%;background:var(--track-clip);color:var(--text-on-accent)">1× · 00:02</span><i class="rs-playhead" style="left:30%"></i></div></div>
+    <div class="rs-lane"><div class="rs-lane-name"><i class="rs-dot" style="background:var(--track-layout)"></i>Layouts</div><div class="rs-lane-body"><span class="rs-item" style="left:0;width:100%;background:var(--track-layout);opacity:.6">Default · camera overlay</span><i class="rs-playhead" style="left:30%"></i></div></div>
+    <div class="rs-lane"><div class="rs-lane-name"><i class="rs-dot" style="background:var(--track-mask)"></i>Masks</div><div class="rs-lane-body"><span class="rs-item" style="left:60%;width:19%;background:var(--track-mask)">Blur</span><i class="rs-playhead" style="left:30%"></i></div></div>
+    <div class="rs-lane"><div class="rs-lane-name"><i class="rs-dot" style="background:var(--track-caption)"></i>Captions</div><div class="rs-lane-body"><span class="rs-item" style="left:1%;width:12%;background:var(--track-caption)">Welcome to Recscene.</span><span class="rs-item" style="left:31%;width:14%;background:var(--track-caption)">Every zoom follows…</span><span class="rs-item" style="left:58%;width:14%;background:var(--track-caption)">Sensitive data stays…</span><i class="rs-playhead" style="left:30%"></i></div></div>
+    <div class="rs-lane"><div class="rs-lane-name"><i class="rs-dot" style="background:var(--text-tertiary)"></i>Audio</div><div class="rs-lane-body"><i class="rs-playhead" style="left:30%"></i></div></div>
+  </div>
+</section>
+</div>
+</body>
+</html>

@@ -4059,3 +4059,156 @@ textarea.input,
   margin-left: auto;
   font-size: 11px;
 }
+
+/* Design audit against the system boards (2026-12-10) */
+.seg button {
+  font-size: 13px;
+  line-height: 16px;
+}
+
+.seg.seg--sm {
+  height: var(--control-sm);
+  min-height: 0;
+  padding: 2px;
+  box-sizing: border-box;
+}
+
+.seg.seg--sm button {
+  min-height: 0;
+  height: 18px;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 18px;
+}
+
+.rail {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.stage__tools .btn--ghost {
+  height: var(--control);
+  font-size: 13px;
+}
+
+.inspector__head {
+  gap: 8px;
+}
+
+.tl__add {
+  height: var(--control-sm);
+  font-size: 12px;
+}
+
+.field--stack > span {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 600;
+  color: var(--text2);
+}
+
+.grid2 .btn {
+  min-width: 0;
+  padding: 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.export__head {
+  gap: 8px;
+}
+
+.export__card dt {
+  color: var(--text2);
+}
+
+.export__card dd {
+  font-weight: 400;
+}
+
+.target {
+  height: 44px;
+  padding: 0 12px;
+}
+
+.target__mark {
+  font-size: 11px;
+}
+
+/* Design audit, second pass (2026-12-10): segments 26 inside 32, small segments 20 inside 24, inspector buttons wrap, cards 10/6, key chips 10/13 */
+.seg button,
+.export .seg button {
+  height: auto;
+  min-height: 26px;
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 500;
+}
+
+.seg button[aria-pressed='true'],
+.export .seg button[aria-pressed='true'] {
+  font-weight: 500;
+}
+
+.seg.seg--sm button {
+  height: 20px;
+  min-height: 20px;
+  padding: 0 10px;
+  font-size: 11px;
+  line-height: 20px;
+}
+
+.rail__item span {
+  line-height: 13px;
+}
+
+.grid2 .btn {
+  height: auto;
+  min-height: var(--control);
+  padding: 6px 8px;
+  white-space: normal;
+  overflow: visible;
+  line-height: 16px;
+  text-align: center;
+  justify-content: center;
+}
+
+.card-opt {
+  padding: 10px;
+  gap: 6px;
+}
+
+.card-opt small {
+  line-height: 14px;
+}
+
+.export__main h3 {
+  line-height: 15px;
+}
+
+.target__text {
+  gap: 0;
+}
+
+.btn kbd,
+.btn--ghost kbd,
+.btn--accent kbd {
+  height: 15px;
+  font: 500 10px/13px var(--font-mono);
+  flex: none;
+}
+
+.btn--sm,
+.export__head .btn--sm {
+  font-size: 12px;
+}
+
+.export__dest .btn {
+  height: var(--control);
+}
+
+.tl__hint {
+  color: var(--text3);
+}
