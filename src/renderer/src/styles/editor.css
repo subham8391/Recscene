@@ -3875,3 +3875,80 @@ textarea.input,
 .export__main h3 .muted {
   font-weight: 400;
 }
+
+/* Toasts (design system step 5): notices at the bottom of the stage; the summary card stays until dismissed */
+.toasts {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 56px;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  height: 36px;
+  padding: 0 6px 0 14px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-overlay);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-md, 0 8px 24px rgba(0, 0, 0, 0.3));
+  color: var(--text);
+  font-size: 12px;
+  max-width: min(92%, 560px);
+}
+
+.toast--summary {
+  height: auto;
+  min-height: 40px;
+  padding: 8px 8px 8px 14px;
+  border-radius: var(--radius-md);
+}
+
+.toast__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toast--summary .toast__text {
+  white-space: normal;
+  line-height: 16px;
+}
+
+.toast__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--caption);
+  flex: none;
+}
+
+.toast .btn--sm {
+  flex: none;
+}
+
+.toast__close {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text3);
+  font: 16px/1 inherit;
+  cursor: default;
+  flex: none;
+}
+
+.toast__close:hover {
+  background: var(--panel);
+  color: var(--text);
+}
