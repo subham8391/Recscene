@@ -333,9 +333,10 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     return projectMusic?.file === src.file ? projectMusic.url : null
   }, [backgroundAudio, opened.media.assets, opened.media.library, projectMusic])
 
-  // Spec 286: speech ranges from the microphone track, decoded once the feature is on.
+  // Spec 286: speech ranges from the microphone track, decoded for every project with a mic track so the
+  // checks can tell a silent take apart (dogfood 2026-12-12) and hide-during-silence has them ready.
   const [speech, setSpeech] = useState<{ url: string; ranges: TimeRange[] } | null>(null)
-  const wantSpeech = project.config.hideDuringSilenceMs !== null && !!opened.media.mic
+  const wantSpeech = !!opened.media.mic
   const micUrlForSpeech = opened.media.mic
   useEffect(() => {
     if (!wantSpeech || !micUrlForSpeech) return
@@ -355,7 +356,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
       cancelled = true
     }
   }, [wantSpeech, micUrlForSpeech])
-  const speechState: 'off' | 'checking' | 'found' | 'none' = !wantSpeech ? 'off' : !speech || speech.url !== micUrlForSpeech ? 'checking' : speech.ranges.length ? 'found' : 'none'
+  const speechState: 'off' | 'checking' | 'found' | 'none' = !wantSpeech || project.config.hideDuringSilenceMs === null ? 'off' : !speech || speech.url !== micUrlForSpeech ? 'checking' : speech.ranges.length ? 'found' : 'none'
+  const micSilent = wantSpeech && !!speech && speech.url === micUrlForSpeech && speech.ranges.length === 0
   const silenceGaps = useMemo(() => (wantSpeech && speech && speech.url === micUrlForSpeech && speech.ranges.length && project.config.hideDuringSilenceMs !== null ? gapsOf(speech.ranges, sourceDurationMs, project.config.hideDuringSilenceMs) : []), [wantSpeech, speech, micUrlForSpeech, sourceDurationMs, project.config.hideDuringSilenceMs])
 
   const backgroundImage = project.config.backgroundImage
@@ -434,7 +436,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
       .then((t) => {
         edit({ ...project, transcript: { ...t, words: detectFillers(t.words, t.language) }, config: { ...project.config, showTranscript: true } })
         setVisible((v) => ({ ...v, captions: true }))
-        notify(t.words.length > 0 ? 'Transcript generated' : 'Transcript generated, but no speech was recognised')
+        notify(t.words.length > 0 ? 'Transcript generated' : micSilent ? 'No speech found · the microphone track is silent' : 'Transcript generated, but no speech was recognised')
       })
       .catch((err: unknown) => notify(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']*': (Error: )?/, '') : String(err)))
       .finally(() => { setGenerating(false); setTranscriptProgress(null) })
@@ -978,7 +980,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const hiddenShortcutCount = Object.keys(project.config.hiddenShortcuts ?? {}).length
   // Enhance board: the original audio sits at DUCK_GAIN while a voice-over plays.
   const duck = project.config.duckUnderVoiceOver && voiceOverPlayingAt(voiceOvers, clips, pb.timeMs) ? DUCK_GAIN : 1
-  const panelSubtitle = panel === 'enhance' ? enhanceSummary(lookById(project.config.lut).name, project.config.clarity) : panel === 'cursor' ? 'whole project' : panel === 'camera' ? (hasCamera ? 'default layout' : 'no camera recorded') : panel === 'overlays' ? (overlayTab === 'shortcuts' ? `${project.recording.keys.length} pressed${hiddenShortcutCount ? ` · ${hiddenShortcutCount} hidden` : ''}` : `${masks.length} mask${masks.length === 1 ? '' : 's'}`) : panel === 'captions' && project.transcript ? `${languageName(project.transcript.language)} · ${cues.length} cues` : null
+  const panelSubtitle = panel === 'enhance' ? enhanceSummary(lookById(project.config.lut).name, project.config.clarity) : panel === 'cursor' ? 'whole project' : panel === 'camera' ? (hasCamera ? 'default layout' : 'no camera recorded') : panel === 'overlays' ? (overlayTab === 'shortcuts' ? `${project.recording.keys.length} pressed${hiddenShortcutCount ? ` · ${hiddenShortcutCount} hidden` : ''}` : `${masks.length} mask${masks.length === 1 ? '' : 's'}`) : panel === 'captions' && project.transcript ? (project.transcript.words.length ? `${languageName(project.transcript.language)} · ${cues.length} cues` : 'no speech found') : null
   // The stage badge (Main board): what the inspector is editing, in one line over the preview.
   const badge: { color: string; text: string } | null = selectedZoom
     ? { color: 'var(--zoom)', text: `Zoom ${selectedZoomIndex + 1} · ${isAutoType(selectedZoom.type) ? 'Auto' : 'Manual'} · ${Math.round(selectedZoom.zoom * 100)}%${isLoupe(selectedZoom) ? ' · Loupe' : ''}` }
@@ -1379,6 +1381,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               transcript={project.transcript}
               cueCount={cues.length}
               hasMic={!!opened.media.mic}
+              micSilent={micSilent}
               generating={generating}
               progress={transcriptProgress}
               onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}

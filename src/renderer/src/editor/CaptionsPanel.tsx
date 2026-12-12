@@ -9,6 +9,8 @@ interface PanelProps {
   transcript: Transcript | null
   cueCount: number
   hasMic: boolean
+  /** Dogfood 2026-12-12: the mic track has no speech at all, so a transcript is empty by nature. */
+  micSilent: boolean
   generating: boolean
   /** Spec 205: the download or transcription under way. */
   progress: { task: string; value: number } | null
@@ -19,7 +21,7 @@ interface PanelProps {
 }
 
 /** The Captions inspector from the Captions board (specs 205–212). */
-export function CaptionsPanel({ config, transcript, hasMic, generating, progress, onConfig, onAction, budgetText }: PanelProps): React.JSX.Element {
+export function CaptionsPanel({ config, transcript, hasMic, micSilent, generating, progress, onConfig, onAction, budgetText }: PanelProps): React.JSX.Element {
   const [locales, setLocales] = useState<string[]>([])
   const [models, setModels] = useState<Partial<Record<WhisperModel, boolean>>>({})
   useEffect(() => {
@@ -81,10 +83,15 @@ export function CaptionsPanel({ config, transcript, hasMic, generating, progress
               <button type="button" className="btn btn--accent" onClick={() => onAction('regenerateTranscript')}>Re-generate</button>
               <button type="button" className="btn btn--ghost" onClick={() => onAction('editTranscript')}>Edit transcript…</button>
             </div>
-            <p className="note">Generated {agoLabel(transcript.generatedAt)} · {wordCount} words · {languageName(transcript.language)}. Re-generating replaces your edits.</p>
+            {wordCount === 0
+              ? <p className="note">No speech was found{micSilent ? ' · the microphone track is silent, so there was nothing to transcribe. Check the input device before the next take.' : '. Try the Small model, or set the spoken language.'}</p>
+              : <p className="note">Generated {agoLabel(transcript.generatedAt)} · {wordCount} words · {languageName(transcript.language)}. Re-generating replaces your edits.</p>}
           </>
         ) : (
-          <button type="button" className="btn btn--accent" disabled={!hasMic} onClick={() => onAction('generateTranscript')}>Generate transcript</button>
+          <>
+            <button type="button" className="btn btn--accent" disabled={!hasMic} onClick={() => onAction('generateTranscript')}>Generate transcript</button>
+            {hasMic && micSilent && <p className="note">The microphone track is silent; a transcript would be empty.</p>}
+          </>
         )}
       </section>
       {transcript && (

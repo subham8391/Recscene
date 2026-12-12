@@ -99,3 +99,13 @@ describe('captions over the budget (S5)', () => {
     expect(by(runChecks(fixed, ctx({ cuesOverBudget: 0 })), 'captionsOverBudget').level).toBe('ok')
   })
 })
+
+describe('micSilent', () => {
+  it('says the microphone recorded silence instead of measuring silent edges', () => {
+    const p = base()
+    const rows = runChecks(p, ctx({ speech: [] }))
+    expect(by(rows, 'micSilent').level).toBe('look')
+    expect(rows.find((r) => r.id === 'silenceEdges')).toBeUndefined()
+    expect(runChecks(p, ctx({ speech: [{ startMs: 500, endMs: 59500 }] })).find((r) => r.id === 'micSilent')).toBeUndefined()
+  })
+})
