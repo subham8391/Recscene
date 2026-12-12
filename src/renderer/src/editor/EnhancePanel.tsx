@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { HIGHLIGHT_TARGETS_MS } from '@core/editor/highlight'
+import { formatClock } from '@core/recordingPicker'
 import { CAMERA_LOOKS, lookById, lookFilter, sharpenLabel } from '@core/editor/looks'
 import { clampSilenceMs, HIDE_SILENCE_DEFAULT_MS, HIDE_SILENCE_MAX_MS, HIDE_SILENCE_MIN_MS, NO_MIC_FOR_SILENCE } from '@core/editor/speech'
 import { FILLER_LEVELS, type FillerLevel } from '@core/editor/enhance'
@@ -18,6 +20,9 @@ interface Props {
   voiceOverCount: number
   onConfig: (patch: Partial<Project['config']>) => void
   onRemoveAll: () => void
+  /** Spec S2: the 15-second cut; null when the recording is too short to cut. */
+  onHighlight: ((targetMs: number) => void) | null
+  outputMs: number
   onAction: (id: string) => void
   /** Spec 287: pick a .cube, or open the preset studio. */
   onImportLut: () => void
@@ -32,12 +37,21 @@ interface Props {
 }
 
 /** The Enhance rail section (Enhance board): clarity, loupe, looks, camera, fillers and voice-over in one place. */
-export function EnhancePanel({ config, hasCamera, hasMic, loupeZooms, fillers, voiceOverCount, onConfig, onRemoveAll, onAction, onImportLut, onLutStudio, voKind, onVoKind, aiKeySet, aiGenerating, onGenerateAi, onOpenSettings }: Props): React.JSX.Element {
+export function EnhancePanel({ config, hasCamera, hasMic, loupeZooms, fillers, voiceOverCount, onConfig, onRemoveAll, onHighlight, outputMs, onAction, onImportLut, onLutStudio, voKind, onVoKind, aiKeySet, aiGenerating, onGenerateAi, onOpenSettings }: Props): React.JSX.Element {
   const [aiText, setAiText] = useState('')
   const [aiVoiceId, setAiVoiceId] = useState<string>(AI_VOICES[0]!.id)
   const look = lookById(config.lut)
+  const [highlightMs, setHighlightMs] = useState<number>(HIGHLIGHT_TARGETS_MS[0])
   return (
     <div className="panel-body">
+      <section className="card card--highlight">
+        <div className="hd"><b>Highlight <span className="chip">Cut</span></b><span className="muted">{formatClock(outputMs)} now</span></div>
+        <p className="note">Keeps the best beats, clicks, sentences and flags, and the ending; removes the rest as cuts you can restore.</p>
+        <div className="seg" role="group" aria-label="Length">
+          {HIGHLIGHT_TARGETS_MS.map((t) => <button key={t} type="button" aria-pressed={highlightMs === t} onClick={() => setHighlightMs(t)}>{t / 1000} s</button>)}
+        </div>
+        <button type="button" className="btn btn--accent" disabled={!onHighlight || outputMs <= highlightMs} title={!onHighlight ? 'Nothing to cut yet' : outputMs <= highlightMs ? 'Already shorter than that' : `Cut to ${highlightMs / 1000} s`} onClick={() => onHighlight?.(highlightMs)}>Make the cut</button>
+      </section>
       <section className="card">
         <label className="toggle"><span><b>Clarity <span className="chip">Screen</span></b><small>Screen super-resolution: sharpens UI text when a zoom draws the recording larger than its pixels. Fades while the view moves.</small></span><input type="checkbox" checked={config.clarity} onChange={(e) => onConfig({ clarity: e.target.checked })} /></label>
       </section>

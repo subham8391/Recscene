@@ -140,6 +140,7 @@ export type PlanStep =
   | { kind: 'clarity'; on: boolean; note: string }
   | { kind: 'fillers'; note: string }
   | { kind: 'pauses'; note: string }
+  | { kind: 'highlight'; targetMs: number; note: string }
   | { kind: 'shareTarget'; id: ShareTargetId; note: string }
   | { kind: 'aiVoice'; atMs: number; text: string; voiceId: string; note: string }
 
@@ -178,6 +179,7 @@ export const PLAN_VOCABULARY = `Each step is an object with "kind", a short past
 - clarity {on}
 - fillers {}: removes filler words from the video (needs a transcript).
 - pauses {}: tightens pauses over 1.5 s (needs a transcript).
+- highlight {targetMs (15000|30000|60000)}: keeps the best beats and the ending, cuts the rest, so the video runs about that long.
 - shareTarget {id (${TARGETS.join('|')})}
 - aiVoice {atMs, text, voiceId (nova|atlas|mira)}: an AI voice-over spoken at that time.`
 
@@ -220,6 +222,7 @@ export function parseStep(raw: unknown): { step: PlanStep } | { error: string } 
     case 'clarity': { const on = bool(o['on']); return on !== undefined ? { step: { kind, on, note: note || (on ? 'Clarity on' : 'Clarity off') } } : { error: 'clarity needs on' } }
     case 'fillers': return { step: { kind, note: note || 'Filler words removed' } }
     case 'pauses': return { step: { kind, note: note || 'Pauses tightened' } }
+    case 'highlight': { const t = num(o['targetMs']); return t !== undefined && t > 0 ? { step: { kind, targetMs: t, note: note || `Cut to ${Math.round(t / 1000)} s` } } : { error: 'highlight needs targetMs' } }
     case 'shareTarget': { const t = str(o['id']) as ShareTargetId | undefined; return t && TARGETS.includes(t) ? { step: { kind, id: t, note: note || `Share · ${shareTarget(t).name}` } } : { error: 'shareTarget needs a known id' } }
     case 'aiVoice': { const at = num(o['atMs']); const text = str(o['text'])?.trim(); return at !== undefined && text ? { step: { kind, atMs: at, text, voiceId: str(o['voiceId']) ?? 'nova', note: note || 'AI voice-over' } } : { error: 'aiVoice needs atMs and text' } }
     default: return { error: kind ? `unknown step "${kind}"` : 'a step without a kind' }
@@ -277,6 +280,7 @@ export function describeStep(s: PlanStep): PlanRow {
     case 'keystrokes': return { timeMs: null, track: 'shortcut', chip: 'Keys', text: s.note }
     case 'frame': case 'background': case 'clarity': case 'shareTarget': return { timeMs: null, track: 'project', chip: s.kind === 'frame' ? 'Frame' : s.kind === 'background' ? 'Look' : s.kind === 'clarity' ? 'Enhance' : 'Share', text: s.note }
     case 'fillers': case 'pauses': return { timeMs: null, track: 'cut', chip: 'Enhance', text: s.note }
+    case 'highlight': return { timeMs: null, track: 'cut', chip: 'Highlight', text: s.note }
     case 'aiVoice': return { timeMs: s.atMs, track: 'voice', chip: 'AI voice', text: s.note }
   }
 }
@@ -289,6 +293,7 @@ export interface ApplyContext {
   /** Enhance passes need these; the Editor passes the functions it already uses. */
   fillers?: (clips: readonly Clip[]) => Clip[]
   pauses?: (clips: readonly Clip[]) => Clip[]
+  highlight?: (clips: readonly Clip[], targetMs: number) => Clip[]
 }
 
 export interface ApplyResult {
@@ -446,6 +451,12 @@ export function applyPlan(project: Project, steps: readonly PlanStep[], ctx: App
         const pass = step.kind === 'fillers' ? ctx.fillers : ctx.pauses
         if (!p.transcript || !pass) { skip('needs a transcript'); break }
         p = { ...p, clips: pass(p.clips) }
+        applied.push(step)
+        break
+      }
+      case 'highlight': {
+        if (!ctx.highlight) { skip('the highlight cut is not available here'); break }
+        p = { ...p, clips: ctx.highlight(p.clips, Math.max(5000, Math.min(600_000, step.targetMs))) }
         applied.push(step)
         break
       }

@@ -59,7 +59,7 @@ describe('silence, cursor, length, text, typing, camera', () => {
   })
   it('knows each target’s limit', () => {
     const long = [clip('a', 0, 200000)]
-    expect(by(runChecks(base({ durationMs: 200000 }), ctx({ clips: long, target: 'social' })), 'tooLong')).toMatchObject({ level: 'show', fix: { action: 'autoHighlight' } })
+    expect(by(runChecks(base({ durationMs: 200000 }), ctx({ clips: long, target: 'social' })), 'tooLong')).toMatchObject({ level: 'show', fix: { highlightMs: 60000 } })
     expect(by(runChecks(base({ durationMs: 200000 }), ctx({ clips: long, target: 'youtube' })), 'tooLong').level).toBe('ok')
     expect(by(runChecks(base(), ctx({ target: 'docs' })), 'tooLong').level).toBe('show')
   })
