@@ -10,6 +10,14 @@ export const MIN_VISIBLE_MS = 2000
 export const MAX_VISIBLE_MS = 10 * 60 * 1000
 /** A fresh project opens on its first minute, like Screen Studio, so the timeline scrolls from the start. */
 export const INITIAL_VISIBLE_MS = 60 * 1000
+/** Spec 62: the timeline scrollbar auto-hides this long after the last pan or zoom. */
+export const SCROLLBAR_LINGER_MS = 900
+
+/** Whether the scrollbar under the tracks is drawn: only when the view is narrower than the project,
+ * and then only while it is in use unless the user keeps it always on. */
+export function showScrollbar(v: TimelineView, durationMs: number, active: boolean, alwaysShow: boolean): boolean {
+  return v.visibleMs < durationMs - 1 && (active || alwaysShow)
+}
 
 export function maxVisible(durationMs: number): number {
   return Math.max(MIN_VISIBLE_MS, Math.min(MAX_VISIBLE_MS, durationMs))

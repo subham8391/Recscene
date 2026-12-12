@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cutTargetFromClasses, initialView, keepVisible, panView, rulerTicks, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView } from './timelineView'
+import { cutTargetFromClasses, initialView, keepVisible, panView, rulerTicks, showScrollbar, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView } from './timelineView'
 
 const D = 60_000
 
@@ -62,5 +62,13 @@ describe('beam cut target (spec 83)', () => {
     expect(cutTargetFromClasses(['tl__zi', 'tl__zi--caption'])).toBe('clip')
     expect(cutTargetFromClasses(['tl__clip'])).toBe('clip')
     expect(cutTargetFromClasses(['tl__row'])).toBe('clip')
+  })
+
+  it('hides the scrollbar at rest and shows it in use or when always on (spec 62)', () => {
+    const zoomed = { startMs: 0, visibleMs: 30_000 }
+    expect(showScrollbar(zoomed, 60_000, false, false)).toBe(false)
+    expect(showScrollbar(zoomed, 60_000, true, false)).toBe(true)
+    expect(showScrollbar(zoomed, 60_000, false, true)).toBe(true)
+    expect(showScrollbar({ startMs: 0, visibleMs: 60_000 }, 60_000, true, true)).toBe(false)
   })
 })
