@@ -14,7 +14,7 @@ import { tightenCaptions, WORD_BUDGET } from './captions'
 import { highlightTargetFor } from './highlight'
 
 export type CheckLevel = 'ok' | 'look' | 'show'
-export type CheckId = 'zoomAcrossCut' | 'captionUnderCamera' | 'captionsOverBudget' | 'silenceEdges' | 'cursorLeavesFrame' | 'tooLong' | 'textTooSmall' | 'typingAtOneX' | 'cameraHidden' | 'unfinished'
+export type CheckId = 'zoomAcrossCut' | 'captionUnderCamera' | 'captionsOverBudget' | 'micSilent' | 'silenceEdges' | 'cursorLeavesFrame' | 'tooLong' | 'textTooSmall' | 'typingAtOneX' | 'cameraHidden' | 'unfinished'
 
 export interface CheckFix {
   label: string
@@ -143,7 +143,10 @@ export function runChecks(p: Project, ctx: CheckContext): Check[] {
       : { id: 'captionsOverBudget', level: 'ok', text: 'Captions fit the word budget' })
   }
 
-  if (ctx.speech && p.recording.microphone) {
+  if (ctx.speech && p.recording.microphone && ctx.speech.length === 0) {
+    // Dogfood 2026-12-12: a muted output or an unplugged mic records silence, and nothing else said so.
+    out.push({ id: 'micSilent', level: 'look', text: 'The microphone recorded silence · check the input in the recording settings before the next take' })
+  } else if (ctx.speech && p.recording.microphone) {
     const e = edgeSilence(ctx.speech, ctx.clips)
     out.push(e.startMs > EDGE_SILENCE_MS || e.endMs > EDGE_SILENCE_MS
       ? { id: 'silenceEdges', level: 'look', text: e.startMs > EDGE_SILENCE_MS && e.endMs > EDGE_SILENCE_MS ? `${seconds(e.startMs)} of silence before the first word and ${seconds(e.endMs)} after the last` : e.startMs > EDGE_SILENCE_MS ? `${seconds(e.startMs)} of silence before the first word` : `${seconds(e.endMs)} of silence after the last word`, fix: { label: 'Trim' } }
