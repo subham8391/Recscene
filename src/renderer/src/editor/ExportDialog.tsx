@@ -5,6 +5,7 @@ import type { Project } from '@core/project'
 import { formatClock } from '@core/recordingPicker'
 import { runExport, type ExportInput } from './exportEngine'
 import { SHARE_TARGETS, shareEstimate, shareSummary, shareTargetFor } from '@core/editor/shareTargets'
+import { checksHeading, type Check } from '@core/editor/checks'
 import { Icon } from './railIcons'
 
 interface Props {
@@ -17,6 +18,9 @@ interface Props {
   thumbnail: () => Promise<ArrayBuffer>
   onClose: () => void
   onNotice: (message: string) => void
+  /** Spec S1: the checks for the chosen target, and the fix for one. */
+  checksFor: (target: Parameters<typeof shareEstimate>[0]['id'], settings: ExportSettings) => Check[]
+  onFixCheck: (check: Check) => void
 }
 
 /** Short quality copy from the Export board; the long descriptions stay in the settings model. */
@@ -36,7 +40,7 @@ const FORMATS: { id: ExportSettings['format']; name: string; sub: string }[] = [
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /** The Export & share dialog from the Export board (specs 233–237, 240–241, 245, 247–248). */
-export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onClose, onNotice }: Props): React.JSX.Element {
+export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onClose, onNotice, checksFor, onFixCheck }: Props): React.JSX.Element {
   const [settings, setSettings] = useState<ExportSettings | null>(null)
   const [progress, setProgress] = useState<ExportProgress | null>(null)
   const [now, setNow] = useState(() => 0)
@@ -44,6 +48,9 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
   const [thumb, setThumb] = useState<string | null>(null)
   /** Spec 266: Settings › Advanced › Debug exports. */
   const [debug, setDebug] = useState(false)
+  const [showPassed, setShowPassed] = useState(false)
+  /** A coral check is said once in the status line; the next Export goes ahead. */
+  const [acknowledged, setAcknowledged] = useState<string | null>(null)
   const abort = useRef<AbortController | null>(null)
   const project: Project = input.project
   const crop = project.config.recordingCrop
@@ -96,6 +103,8 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
 
   const start = async (target: ExportTarget): Promise<void> => {
     if (!settings) return
+    const blocking = checksFor(shareTargetFor(settings), settings).find((c) => c.level === 'show')
+    if (blocking && acknowledged !== blocking.text) { setAcknowledged(blocking.text); return }
     const controller = new AbortController()
     abort.current = controller
     try {
@@ -124,6 +133,9 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
   }
   const estimate = estimateExport(settings, durationMs, ratio, renderFps)
   const chosenTarget = shareTargetFor(settings)
+  const checks = checksFor(chosenTarget, settings)
+  const open = checks.filter((c) => c.level !== 'ok')
+  const passed = checks.filter((c) => c.level === 'ok')
   const isGif = settings.format === 'gif'
   const isProRes = settings.format === 'prores'
   const outputLine = isGif ? `GIF · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : settings.format === 'webm' ? `WebM · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}` : isProRes ? `ProRes 422 HQ · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : `MP4 · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}`
@@ -170,6 +182,24 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
                 </button>
               ))}
             </div>
+          </section>
+
+          <section className="checks" aria-label="Before you export">
+            <h3>Before you export <span className="muted">· {checksHeading(checks)}</span></h3>
+            <div className="checks__list">
+              {open.map((c) => (
+                <div key={c.id} className={`check check--${c.level}`}>
+                  <i className="check__dot" aria-hidden="true" />
+                  <span className="check__text">{c.text}</span>
+                  {c.fix && <button type="button" className="btn btn--ghost btn--sm" disabled={busy} onClick={() => onFixCheck(c)}>{c.fix.label}</button>}
+                </div>
+              ))}
+              {showPassed && passed.map((c) => (
+                <div key={c.id} className="check check--ok"><i className="check__dot" aria-hidden="true" /><span className="check__text muted">{c.text}</span></div>
+              ))}
+              {passed.length > 0 && <button type="button" className="disclosure__toggle" onClick={() => setShowPassed((v) => !v)}>{showPassed ? '▾' : '▸'} {showPassed ? 'Hide' : 'Show'} {passed.length} passed</button>}
+            </div>
+            {acknowledged && !showing && <p className="check__ack" role="status">{acknowledged} · Export again to go ahead.</p>}
           </section>
 
           <section>

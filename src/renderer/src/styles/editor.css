@@ -4212,3 +4212,60 @@ textarea.input,
 .tl__hint {
   color: var(--text3);
 }
+
+/* Checks before export (spec S1): rows on the surface, a state dot, one sentence, a Fix */
+.checks__list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.check {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--row);
+  font-size: 13px;
+}
+
+.check__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--success);
+  justify-self: center;
+}
+
+.check--look .check__dot {
+  background: var(--warning);
+}
+
+.check--show .check__dot {
+  background: var(--record);
+}
+
+.check__text {
+  line-height: 16px;
+}
+
+.disclosure__toggle {
+  justify-self: start;
+  height: var(--row);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text2);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+}
+
+.check__ack {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: var(--record-soft, var(--accentSoft));
+  font-size: 12px;
+}
