@@ -1026,7 +1026,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   return (
     <div className={`app app--${layout}${panel === 'masks' || selectedMask ? ' app--masks' : ''}`}>
       <header className="titlebar">
-        <button type="button" className="btn btn--ghost titlebar__back" title="Projects ⌘⇧W" aria-label="Back to projects" onClick={() => run('closeProject')}>‹</button>
+        <button type="button" className="btn btn--ghost titlebar__back" title="Projects ⌘⇧W" aria-label="Back to projects" onClick={() => run('closeProject')}><Icon name="back" size={16} /></button>
         <span className="titlebar__name">{project.name}</span>
         <span className="titlebar__project">· {savedLabel}</span>
         <div className="titlebar__verbs" role="group" aria-label="Mode">
