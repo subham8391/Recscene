@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { outputRatio } from '@core/editor/aspect'
-import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatSeconds, FRAME_RATES, QUALITY_OPTIONS, remainingSeconds, RESOLUTIONS, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
+import { DEFAULT_SIZE_FACTOR, defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatSeconds, FRAME_RATES, QUALITY_OPTIONS, remainingSeconds, RESOLUTIONS, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
 import type { Project } from '@core/project'
 import { formatClock } from '@core/recordingPicker'
 import { runExport, type ExportInput } from './exportEngine'
@@ -45,6 +45,8 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
   const [progress, setProgress] = useState<ExportProgress | null>(null)
   const [now, setNow] = useState(() => 0)
   const [renderFps, setRenderFps] = useState(20)
+  /** Dogfood 2026-12-12: the share of the target bitrate this Mac's exports have used; learned by main after each export. */
+  const [sizeFactor, setSizeFactor] = useState(DEFAULT_SIZE_FACTOR)
   const [thumb, setThumb] = useState<string | null>(null)
   /** Spec 266: Settings › Advanced › Debug exports. */
   const [debug, setDebug] = useState(false)
@@ -63,7 +65,7 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
   }, [])
 
   useEffect(() => {
-    void window.recscene.export.settings().then((s) => setSettings(exportSettingsFrom(s.last ?? s.defaults ?? undefined)))
+    void window.recscene.export.settings().then((s) => { setSettings(exportSettingsFrom(s.last ?? s.defaults ?? undefined)); if (typeof s.sizeFactor === 'number') setSizeFactor(s.sizeFactor) })
   }, [])
 
   useEffect(() => {
@@ -135,7 +137,7 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
       </div>
     )
   }
-  const estimate = estimateExport(settings, durationMs, ratio, renderFps)
+  const estimate = estimateExport(settings, durationMs, ratio, renderFps, sizeFactor)
   const chosenTarget = shareTargetFor(settings)
   const checks = checksFor(chosenTarget, settings)
   const open = checks.filter((c) => c.level !== 'ok')
@@ -183,7 +185,7 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
                 <button key={t.id} type="button" role="radio" className="target" aria-checked={chosenTarget === t.id} disabled={busy} onClick={() => { if (t.settings) update(t.settings) }} title={t.settings ? `Use these settings: ${shareSummary(t.settings)}` : 'The controls below'}>
                   <span className="target__mark" aria-hidden="true">{t.mark}</span>
                   <span className="target__text"><b>{t.name}</b><small>{t.id === 'custom' && chosenTarget === 'custom' ? shareSummary(settings) : t.sub}</small></span>
-                  <span className="target__size">{shareEstimate(t, settings, durationMs, ratio)}</span>
+                  <span className="target__size">{shareEstimate(t, settings, durationMs, ratio, sizeFactor)}</span>
                 </button>
               ))}
             </div>
