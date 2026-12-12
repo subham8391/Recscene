@@ -1168,7 +1168,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               </div>
             )}
           </div>
-          <button type="button" className={`btn btn--ghost${prefs.playbackLoop ? ' btn--on' : ''}`} aria-pressed={prefs.playbackLoop} title="Loop playback" onClick={() => run('toggleLoop')}>⟳</button>
+          <button type="button" className={`btn btn--ghost${prefs.playbackLoop ? ' btn--on' : ''}`} aria-pressed={prefs.playbackLoop} title="Loop playback" aria-label="Loop playback" onClick={() => run('toggleLoop')}><Icon name="loop" size={16} /></button>
           <select className="input" aria-label="Preview size" value={prefs.playbackPreviewMaxHeight} onChange={(e) => setPrefs({ playbackPreviewMaxHeight: Number(e.target.value) as 480 })}>
             {[480, 720, 1080, 1440, 2160].map((h) => <option key={h} value={h}>{h}p</option>)}
           </select>
