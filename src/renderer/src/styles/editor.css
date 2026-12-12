@@ -2336,9 +2336,17 @@ input[type='color']:focus-visible {
 }
 
 .toggle--inline {
-  padding: 0 !important;
-  background: transparent !important;
   gap: 8px;
+}
+
+/* An inline toggle sits in a section header, not in a row card: no card chrome at all. */
+.sec .toggle--inline,
+.card .toggle--inline {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .stage__badge {
