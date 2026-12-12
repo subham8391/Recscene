@@ -30,7 +30,8 @@ export const ICONS: Record<string, string> = {
   exports: 'M12 3v12M7 10l5 5 5-5M4 21h16',
   trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13',
   close: 'M6 6l12 12M18 6L6 18',
-  loop: 'M17 2l4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4M21 13v3a2 2 0 0 1-2 2H3'
+  loop: 'M17 2l4 4-4 4M3 11V8a2 2 0 0 1 2-2h16M7 22l-4-4 4-4M21 13v3a2 2 0 0 1-2 2H3',
+  back: 'M15 5l-7 7 7 7'
 }
 
 export function Icon({ name, size = 18, filled = false }: { name: string; size?: number; filled?: boolean }): React.JSX.Element {
