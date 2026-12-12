@@ -393,9 +393,16 @@ export function whisperLanguage(transcriptLanguage: string): string | null {
 export function whisperWords(segments: readonly { text: string; startMs: number; endMs: number }[]): TranscriptWord[] {
   const out: TranscriptWord[] = []
   let last = 0
+  // Whisper writes sound annotations such as "(soft music)" or "[applause]"; with one word a segment they
+  // arrive split ("(soft", "music)-"), so everything from an opening bracket to the closing one is dropped.
+  let inAnnotation = false
   for (const s of segments) {
     const text = s.text.trim()
-    if (!text || /^[[(].*[\])]$/.test(text) || /^[♪♫]+$/.test(text)) continue
+    if (!text || /^[♪♫]+$/.test(text)) continue
+    if (inAnnotation || /^[[(]/.test(text)) {
+      inAnnotation = !/[\])][^\p{L}\p{N}]*$/u.test(text)
+      continue
+    }
     const startMs = Math.max(last, Math.round(s.startMs))
     const endMs = Math.max(startMs, Math.round(s.endMs))
     const prev = out[out.length - 1]

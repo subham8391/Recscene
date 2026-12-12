@@ -135,3 +135,11 @@ describe('word budget (S5)', () => {
     expect(tightenCaptions({ captionBudget: false, transcriptSizeRatio: 1.6 }).transcriptSizeRatio).toBe(1.6)
   })
 })
+
+describe('whisperWords annotations', () => {
+  it('drops sound annotations even when Whisper splits them over several segments', () => {
+    const seg = (text: string, i: number) => ({ text, startMs: i * 500, endMs: i * 500 + 400 })
+    const words = whisperWords(['(soft', 'music)-', 'No', 'helping', '[applause]', 'them', 'now.', '(soft', 'music)'].map(seg))
+    expect(words.map((w) => w.text)).toEqual(['No', 'helping', 'them', 'now.'])
+  })
+})

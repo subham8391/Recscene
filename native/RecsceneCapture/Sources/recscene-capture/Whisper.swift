@@ -11,6 +11,8 @@ enum Whisper {
     static func run(path: String, model: String, language: String?, prompt: String?, progress: @escaping (Double) -> Void) async throws -> (language: String, words: [TranscriptWord]) {
         let samples = try loadSamples(path: path)
         guard !samples.isEmpty else { return (language ?? "en", []) }
+        // A silent track (a muted or unplugged mic) makes Whisper invent a whole dialogue; below -60 dBFS RMS there is no speech to find.
+        guard rmsDecibels(samples) > silenceFloorDb else { return (language ?? "en", []) }
         return try await Task.detached(priority: .userInitiated) {
             var cparams = whisper_context_default_params()
             cparams.use_gpu = true
@@ -26,6 +28,7 @@ enum Whisper {
             params.max_len = 1
             params.split_on_word = true
             params.suppress_blank = true
+            params.no_speech_thold = 0.6
             let lang = strdup((language?.isEmpty == false ? language : nil) ?? "auto")
             defer { free(lang) }
             params.language = UnsafePointer(lang)
@@ -41,6 +44,8 @@ enum Whisper {
             var words: [TranscriptWord] = []
             let n = whisper_full_n_segments(ctx)
             for i in 0..<n {
+                // Segments the model itself rates as probably not speech (room tone, music) are left out.
+                guard whisper_full_get_segment_no_speech_prob(ctx, i) < noSpeechLimit else { continue }
                 guard let c = whisper_full_get_segment_text(ctx, i) else { continue }
                 let text = String(cString: c).trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !text.isEmpty else { continue }
@@ -52,6 +57,18 @@ enum Whisper {
             let code = detected >= 0 ? String(cString: whisper_lang_str(detected)) : (language ?? "en")
             return (code, words)
         }.value
+    }
+
+    static let silenceFloorDb: Float = -60
+    static let noSpeechLimit: Float = 0.6
+
+    /// The track's RMS level in dBFS; -60 and below is silence for a microphone.
+    static func rmsDecibels(_ samples: [Float]) -> Float {
+        guard !samples.isEmpty else { return -120 }
+        var sum: Double = 0
+        for s in samples { sum += Double(s) * Double(s) }
+        let rms = (sum / Double(samples.count)).squareRoot()
+        return rms > 0 ? Float(20 * log10(rms)) : -120
     }
 
     /// 16 kHz mono float samples, which is what whisper.cpp expects.
