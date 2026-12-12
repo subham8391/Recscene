@@ -530,3 +530,45 @@ export function recipeFromJson(raw: unknown): Recipe | null {
   for (const s of o.steps) { const r = parseStep(s); if ('step' in r) steps.push(r.step) }
   return { name: o.name, request: typeof o.request === 'string' ? o.request : '', createdAt: typeof o.createdAt === 'string' ? o.createdAt : new Date(0).toISOString(), steps }
 }
+
+// --- Streaming (spec S7) -----------------------------------------------------------------
+
+/**
+ * The closed step objects inside an unfinished answer: the rows the person can
+ * already read while the model is still writing. Strings are respected, so a
+ * brace inside a note does not end a step; the open object at the end is left out.
+ */
+export function parsePartialPlan(text: string): PlanStep[] {
+  const at = text.search(/"steps"\s*:\s*\[/)
+  if (at < 0) return []
+  const start = text.indexOf('[', at)
+  const steps: PlanStep[] = []
+  let depth = 0
+  let inString = false
+  let escaped = false
+  let objStart = -1
+  for (let i = start + 1; i < text.length; i += 1) {
+    const ch = text[i]!
+    if (inString) {
+      if (escaped) escaped = false
+      else if (ch === '\\') escaped = true
+      else if (ch === '"') inString = false
+      continue
+    }
+    if (ch === '"') inString = true
+    else if (ch === '{') { if (depth === 0) objStart = i; depth += 1 }
+    else if (ch === '}') {
+      depth -= 1
+      if (depth === 0 && objStart >= 0) {
+        try {
+          const r = parseStep(JSON.parse(text.slice(objStart, i + 1)))
+          if ('step' in r) steps.push(r.step)
+        } catch {
+          /* an object the model is still correcting */
+        }
+        objStart = -1
+      }
+    } else if (ch === ']' && depth === 0) break
+  }
+  return steps
+}

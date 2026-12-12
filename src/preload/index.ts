@@ -144,6 +144,8 @@ const api = {
   director: {
     plan: (request: string, brief: ProjectBrief): Promise<DirectorReply> => ipcRenderer.invoke('director:plan', request, brief) as Promise<DirectorReply>,
     check: (): Promise<{ ok: boolean; detail: string }> => ipcRenderer.invoke('director:check') as Promise<{ ok: boolean; detail: string }>,
+    /** Spec S7: the answer so far while the model writes. */
+    onProgress: (listener: (text: string) => void): (() => void) => on('director:progress', listener),
     /** Spec S6: plans kept as recipes in the app data folder. */
     recipes: (): Promise<Recipe[]> => ipcRenderer.invoke('director:recipes') as Promise<Recipe[]>,
     saveRecipe: (recipe: Recipe): Promise<string> => ipcRenderer.invoke('director:saveRecipe', recipe) as Promise<string>,

@@ -124,3 +124,14 @@ describe('recipes (S6)', () => {
     expect(recipeFromJson('nope')).toBeNull()
   })
 })
+
+describe('streaming (S7)', () => {
+  it('reads the closed steps out of an unfinished answer', async () => {
+    const { parsePartialPlan } = await import('./director')
+    const full = '{"steps":[{"kind":"addZoom","startMs":1000,"endMs":4000,"note":"Zoomed on {the} sidebar"},{"kind":"cut","startMs":5000,"endMs":6000,"note":"Cut \\"it\\""},{"kind":"frame","ratio":"9:16","note":"Vert'
+    expect(parsePartialPlan(full).map((s) => s.kind)).toEqual(['addZoom', 'cut'])
+    expect(parsePartialPlan('{"steps":[')).toEqual([])
+    expect(parsePartialPlan('Thinking…')).toEqual([])
+    expect(parsePartialPlan('{"steps":[{"kind":"fly"},{"kind":"camera","hidden":true}],"answer":""}').map((s) => s.kind)).toEqual(['camera'])
+  })
+})
