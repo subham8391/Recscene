@@ -29,6 +29,22 @@
   -webkit-app-region: drag;
 }
 
+/* The mark and the name, under the traffic lights (the ribbon S, build/icon.svg). */
+.home__brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px 12px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--text);
+}
+
+.home__brand img {
+  border-radius: 6px;
+  display: block;
+}
+
 .home__navlabel {
   display: inline-flex;
   align-items: center;

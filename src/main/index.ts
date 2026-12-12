@@ -187,6 +187,8 @@ void app.whenReady().then(() => {
   fileLog = new FileLog(app.getPath('logs'), () => settingsFrom(prefs.all()).logLevel)
   fileLog.captureConsole()
   console.info(`Recscene ${app.getVersion()} started`)
+  // The packaged app gets build/icon.icns from electron-builder; in development the Dock shows the same mark.
+  if (!app.isPackaged) app.dock?.setIcon(join(app.getAppPath(), 'build', 'icon.png'))
   setProjectsFolderSource(() => prefs.get('projectsFolderPath'))
   recording = new RecordingService(prefs)
   widget = new Widget(recording, stopRecording)

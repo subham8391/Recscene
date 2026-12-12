@@ -1,3 +1,4 @@
+import mark from '../assets/mark.svg'
 import { Icon } from '../editor/railIcons'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDuration } from '@core/time'
@@ -238,6 +239,7 @@ export function ProjectsHome({ version, notice, onDismissNotice }: Props): React
     <div className="home">
       <nav className="home__nav" aria-label="Library">
         <div className="home__drag" aria-hidden="true" />
+        <div className="home__brand"><img src={mark} alt="" width="22" height="22" /><span>Recscene</span></div>
         <button type="button" className={`home__navitem${section === 'recent' ? ' home__navitem--on' : ''}`} aria-current={section === 'recent'} onClick={() => setSection('recent')}>
           <span className="home__navlabel"><Icon name="recent" size={16} />Recent</span><span className="home__count">{lib ? sectionProjects('recent', all, lib.recentDirs).length : ''}</span>
         </button>
