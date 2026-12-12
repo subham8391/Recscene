@@ -18,6 +18,8 @@ export interface ProjectSummary {
   aspect: string
   /** True when no cursor was recorded (spec 7 imports, recoveries without events): zooms cannot follow clicks. */
   noCursor: boolean
+  /** Spec S3: the poster frame in source milliseconds, for a thumbnail drawn from the footage. */
+  posterMs: number
   /** Media URL of a cached thumbnail, when one exists. */
   thumbnail: string | null
   /** Media URL of the screen footage, so a thumbnail can be drawn when none is cached. */

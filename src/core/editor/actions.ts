@@ -36,6 +36,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'applySpeedToAll', label: 'Apply speed to all slices', group: 'Slice' },
   { id: 'resetAllClips', label: 'Reset trims and cuts for all slices', group: 'Slice' },
   { id: 'crop', label: 'Crop recording…', group: 'Editor' },
+  { id: 'setPosterFrame', label: 'Set poster frame (the still that stands for the project)', group: 'Editor' },
   { id: 'addZoom', label: 'Add zoom', group: 'Zoom' },
   { id: 'addManualZoom', label: 'Add manual zoom', group: 'Zoom' },
   { id: 'duplicateZoom', label: 'Duplicate zoom', group: 'Zoom' },

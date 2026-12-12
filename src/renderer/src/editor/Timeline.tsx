@@ -104,6 +104,8 @@ interface Props {
   screenUrl: string | null
   /** A cut card's Restore extends the neighbouring clip back over the removed span. */
   onRestoreCard: (card: SceneCard) => void
+  /** Spec S3: the poster frame on the output timeline, marked on its card. */
+  posterMs: number | null
 }
 
 const TRACKS: { id: TrackId; name: string; color: string; key: string; forced?: boolean }[] = [
@@ -117,7 +119,7 @@ const TRACKS: { id: TrackId; name: string; color: string; key: string; forced?: 
 
 /** The timeline (specs 50–51, 58–62, 80–87): toolbar, ruler, clips with trim handles, tracks, waveform, playhead. */
 export function Timeline(props: Props): React.JSX.Element {
-  const { project, clips, typing, maskShifts, splitMode, onSplitMode, onSplitAt, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction, mode, onMode, cards, screenUrl, onRestoreCard } = props
+  const { project, clips, typing, maskShifts, splitMode, onSplitMode, onSplitAt, sourceDurationMs, markers, durationMs, timeMs, view, setView, visible, toggleTrack, onSeek, onPreview, selectedClipId, onSelectClip, onTrimPreview, onTrimCommit, onRemoveTrim, onJoin, selectedZoomId, onSelectZoom, onAddZoomAt, onZoomPreview, onZoomCommit, hasCamera, selectedLayoutId, onSelectLayout, onAddLayoutAt, onLayoutPreview, onLayoutCommit, selectedMaskId, onSelectMask, onAddMaskAt, onMaskPreview, onMaskCommit, onHideShortcut, onHideShortcutLabel, onHideAllShortcuts, onSeekSource, selectedVoiceOverId, onSelectVoiceOver, onAddVoiceOverAt, onVoiceOverPreview, onVoiceOverCommit, onRemoveVoiceOver, onRemoveAllVoiceOvers, micUrl, showWaveform, smoothWaveform, alwaysShowScrollbar, audioScrubber, onToggleAudioScrubber, onAction, mode, onMode, cards, screenUrl, onRestoreCard, posterMs } = props
   const zoomDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: ZoomRange[]; moved: boolean } | null>(null)
   const layoutDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: CameraLayout[]; moved: boolean } | null>(null)
   const maskDrag = useRef<{ id: string; mode: 'move' | 'start' | 'end'; startX: number; origin: Mask[]; moved: boolean } | null>(null)
@@ -436,6 +438,7 @@ export function Timeline(props: Props): React.JSX.Element {
           onSelect={(c) => { if (c.kind === 'clip') { onSelectClip(c.clipId); onSeek(c.outputStartMs) } else onSeek(c.outputStartMs) }}
           onOpenTracks={(c) => { onSeek(c.outputStartMs); if (c.kind === 'clip') onSelectClip(c.clipId); onMode('tracks') }}
           onRestore={onRestoreCard}
+          posterMs={posterMs}
         />
       ) : (
       <div className="tl__body" onWheel={onWheel}>

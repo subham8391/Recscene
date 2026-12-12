@@ -20,6 +20,7 @@ import {
 const summary = (over: Partial<ProjectSummary>): ProjectSummary => ({
   projectDir: `/p/${over.name ?? 'A'}.recscene`,
   name: 'A',
+  posterMs: 1000,
   durationMs: 60_000,
   updatedAt: '2026-11-17T10:00:00.000Z',
   sizeBytes: 100,

@@ -12,6 +12,7 @@ interface Props {
   /** Double-click or Enter: open the Tracks view at the card's start. */
   onOpenTracks: (card: SceneCard) => void
   onRestore: (card: SceneCard) => void
+  posterMs: number | null
 }
 
 const THUMB_W = 336
@@ -67,7 +68,7 @@ function useSceneThumbs(screenUrl: string | null, times: number[]): Record<strin
 const TRACK_VAR: Record<SceneCard['badges'][number]['track'], string> = { zoom: 'var(--track-zoom)', layout: 'var(--track-layout)', mask: 'var(--track-mask)', shortcut: 'var(--track-shortcut)', caption: 'var(--track-caption)', voice: 'var(--track-voice)', clip: 'var(--track-clip)' }
 
 /** The Story strip (design system, SceneCard): one card per clip, removed spans faded with Restore, the playing card marked. */
-export function StoryStrip({ cards, screenUrl, timeMs, selectedClipId, onSelect, onOpenTracks, onRestore }: Props): React.JSX.Element {
+export function StoryStrip({ cards, screenUrl, timeMs, selectedClipId, onSelect, onOpenTracks, onRestore, posterMs }: Props): React.JSX.Element {
   const times = useMemo(() => cards.filter((c) => c.kind === 'clip').map((c) => c.sourceStartMs), [cards])
   const thumbs = useSceneThumbs(screenUrl, times)
   const now = sceneAtOutput(cards, timeMs)
@@ -88,6 +89,7 @@ export function StoryStrip({ cards, screenUrl, timeMs, selectedClipId, onSelect,
         const selected = c.kind === 'clip' && c.clipId === selectedClipId
         const playing = c.kind === 'clip' && now?.clipId === c.clipId
         const thumb = c.kind === 'clip' ? thumbs[`${screenUrl}|${thumbKey(c.sourceStartMs)}`] : undefined
+        const poster = c.kind === 'clip' && posterMs !== null && posterMs >= c.outputStartMs && posterMs < c.outputStartMs + c.durationMs
         return (
           <div
             key={`${c.kind}-${c.clipId}-${c.restoreEdge ?? ''}`}
@@ -104,6 +106,7 @@ export function StoryStrip({ cards, screenUrl, timeMs, selectedClipId, onSelect,
             <div className="scene__frame">
               {thumb ? <img src={thumb} alt="" draggable={false} /> : <i aria-hidden="true" />}
               <em>{sceneChip(c, formatClock)}</em>
+              {poster && <span className="scene__poster" title="The poster frame: the still that stands for the project">★ Poster</span>}
             </div>
             <div className="scene__meta">
               <b className={c.spoken ? '' : 'muted'}>{c.title}</b>

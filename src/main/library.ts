@@ -2,6 +2,7 @@ import { cp, readdir, readFile, rename, rm, stat, statfs, writeFile } from 'node
 import { basename, dirname, join } from 'node:path'
 import { app, dialog, ipcMain, shell, type BrowserWindow } from 'electron'
 import type { RecordingResult } from '@core/captureProtocol'
+import { posterSourceMs } from '@core/editor/poster'
 import { normaliseProject } from '@core/project'
 import { checkProjectName, duplicateName, type ProjectSummary, type UnfinishedRecording } from '@core/projectsHome'
 import { IMPORTABLE_EXTENSIONS, isUnfinishedBundle } from '@core/recovery'
@@ -87,6 +88,7 @@ export class LibraryService {
       noCursor: await readFile(join(dir, 'events.json'), 'utf8')
         .then((t) => !((JSON.parse(t) as { cursor?: unknown[] }).cursor?.length))
         .catch(() => true),
+      posterMs: posterSourceMs(project, project.clips),
       thumbnail: hasThumbnail ? mediaUrl(dir, 'thumbnail.png') : null,
       screen: mediaUrl(dir, project.recording.screen.file)
     }
