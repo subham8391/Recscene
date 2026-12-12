@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatExtension, formatSeconds, measuredRenderFps, outputSize, remainingSeconds, substitutePlaceholders, videoBitrate, vp9Bitrate } from './exportSettings'
+import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatExtension, formatSeconds, measuredRenderFps, outputSize, outputSizeFor, remainingSeconds, substitutePlaceholders, videoBitrate, vp9Bitrate } from './exportSettings'
 
 describe('export settings', () => {
   it('parses with defaults', () => {
     expect(exportSettingsFrom(undefined)).toEqual(defaultExportSettings)
-    expect(exportSettingsFrom({ format: 'gif', height: 720, fps: 60, quality: 'web', gifDisableLoop: true })).toEqual({ format: 'gif', height: 720, fps: 60, quality: 'web', gifDisableLoop: true })
+    expect(exportSettingsFrom({ format: 'gif', height: 720, fps: 60, quality: 'web', gifDisableLoop: true })).toEqual({ format: 'gif', height: 720, fps: 60, quality: 'web', gifDisableLoop: true, frame: null })
     expect(exportSettingsFrom({ height: 999, fps: 25 })).toMatchObject({ height: 1080, fps: 30 })
   })
 
@@ -62,5 +62,18 @@ describe('WebM', () => {
     expect(vp9Bitrate('high', 3840, 2160, 60)).toBe(16e6 * 4 * 2)
     const s = { ...defaultExportSettings, format: 'webm' as const, quality: 'medium' as const, height: 1080 as const, fps: 30 as const }
     expect(estimateExport(s, 10_000, 16 / 9, 30).bytes).toBe(10e6)
+  })
+})
+
+describe('fixed frames (S4)', () => {
+  it('uses the frame when one is set and parses it from disk', () => {
+    expect(outputSizeFor({ height: 1080, frame: { width: 720, height: 340 } }, 16 / 9)).toEqual({ width: 720, height: 340 })
+    expect(outputSizeFor({ height: 720, frame: null }, 16 / 9)).toEqual({ width: 1280, height: 720 })
+    expect(exportSettingsFrom({ frame: { width: 1100, height: 620 } }).frame).toEqual({ width: 1100, height: 620 })
+    expect(exportSettingsFrom({ frame: { width: 721, height: 'x' } }).frame).toBeNull()
+    expect(exportSettingsFrom({}).frame).toBeNull()
+    const a = estimateExport({ ...defaultExportSettings, frame: { width: 720, height: 340 } }, 60_000, 16 / 9)
+    const b = estimateExport(defaultExportSettings, 60_000, 16 / 9)
+    expect(a.bytes).toBeLessThan(b.bytes)
   })
 })

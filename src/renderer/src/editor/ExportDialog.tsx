@@ -4,7 +4,7 @@ import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes,
 import type { Project } from '@core/project'
 import { formatClock } from '@core/recordingPicker'
 import { runExport, type ExportInput } from './exportEngine'
-import { SHARE_TARGETS, shareEstimate, shareSummary, shareTargetFor } from '@core/editor/shareTargets'
+import { SHARE_TARGETS, shareEstimate, shareSummary, shareTarget, shareTargetFor } from '@core/editor/shareTargets'
 import { checksHeading, type Check } from '@core/editor/checks'
 import { Icon } from './railIcons'
 
@@ -15,7 +15,7 @@ interface Props {
   aspect: string
   counts: { zooms: number; masks: number; layouts: number }
   /** The current frame as PNG bytes, for the preview thumbnail. */
-  thumbnail: () => Promise<ArrayBuffer>
+  thumbnail: (height?: number) => Promise<ArrayBuffer>
   onClose: () => void
   onNotice: (message: string) => void
   /** Spec S1: the checks for the chosen target, and the fix for one. */
@@ -95,7 +95,8 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
 
   const update = (patch: Partial<ExportSettings>): void => {
     setSettings((prev) => {
-      const next = { ...(prev ?? defaultExportSettings), ...patch }
+      // Spec S4: a hand-picked height leaves a fixed frame; the other controls keep it.
+      const next = { ...(prev ?? defaultExportSettings), ...('height' in patch && !('frame' in patch) ? { frame: null } : {}), ...patch }
       void window.recscene.export.saveSettings(next, false)
       return next
     })
@@ -112,6 +113,9 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
         setProgress(p)
         if (p.phase === 'rendering' && p.frame > 0) setRenderFps(Math.max(1, (p.frame / Math.max(1, Date.now() - p.startedAt)) * 1000))
       }, controller.signal)
+      if (result && shareTarget(shareTargetFor(settings)).poster && settings.frame && target !== 'clipboard') {
+        try { await window.recscene.export.poster(result.path, await thumbnail(settings.frame.height)) } catch { /* the movie is there; the poster is a bonus */ }
+      }
       if (result) onNotice(target === 'clipboard' ? 'Copied to clipboard' : `Export completed · ${result.path}`)
       else if (!controller.signal.aborted) setProgress(null)
     } catch (e) {
@@ -138,7 +142,8 @@ export function ExportDialog({ input, durationMs, aspect, counts, thumbnail, onC
   const passed = checks.filter((c) => c.level === 'ok')
   const isGif = settings.format === 'gif'
   const isProRes = settings.format === 'prores'
-  const outputLine = isGif ? `GIF · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : settings.format === 'webm' ? `WebM · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}` : isProRes ? `ProRes 422 HQ · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps` : `MP4 · ${settings.height === 2160 ? '4K' : `${settings.height}p`} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}`
+  const sizeWord = settings.frame ? `${settings.frame.width} × ${settings.frame.height}` : settings.height === 2160 ? '4K' : `${settings.height}p`
+  const outputLine = isGif ? `GIF · ${sizeWord} · ${settings.fps} fps` : settings.format === 'webm' ? `WebM · ${sizeWord} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}` : isProRes ? `ProRes 422 HQ · ${sizeWord} · ${settings.fps} fps` : `MP4 · ${sizeWord} · ${settings.fps} fps · ${QUALITY_COPY[settings.quality]?.name ?? settings.quality}`
   const showing = progress && progress.phase !== 'cancelled' ? progress : null
   const pct = showing ? Math.round((showing.frame / Math.max(1, showing.frames)) * 100) : 0
   const phaseLabel = showing ? (showing.phase === 'preparing' ? 'Preparing' : showing.phase === 'rendering' ? `Exporting · ${pct}%` : showing.phase === 'audio' ? 'Mixing audio' : showing.phase === 'finishing' ? 'Finishing' : showing.phase === 'done' ? 'Export completed' : 'Export failed') : ''
