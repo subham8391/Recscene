@@ -117,3 +117,21 @@ describe('local Whisper (specs 205, 207)', () => {
     expect(downloadLabel(whisperModelInfo('medium'), false)).toBe('Will download 1.5 GB on first use.')
   })
 })
+
+describe('word budget (S5)', () => {
+  it('builds budgeted cues, counts the ones over it and tightens the settings', async () => {
+    const { buildCues: build, BUDGET, cuesOverBudget: over, budgetLine, cueOptionsFor, tightenCaptions, CUE_DEFAULTS: D } = await import('./captions')
+    const words = Array.from({ length: 20 }, (_, i) => ({ text: `w${i}`, startMs: i * 300, endMs: i * 300 + 200 }))
+    const loose = build(words, D)
+    expect(over(loose).length).toBeGreaterThan(0)
+    const tight = build(words, BUDGET)
+    expect(tight.every((c) => c.words.length <= 7)).toBe(true)
+    expect(over(tight)).toEqual([])
+    expect(budgetLine(tight)).toMatch(/Every cue fits/)
+    expect(budgetLine(loose)).toMatch(/cues? over 7 words/)
+    expect(cueOptionsFor({ captionOneLine: true, captionBudget: true })).toBe(BUDGET)
+    expect(cueOptionsFor({ captionOneLine: true, captionBudget: false }).maxWords).toBe(4)
+    expect(tightenCaptions({ captionBudget: false, transcriptSizeRatio: 0.8 })).toEqual({ captionBudget: true, transcriptSizeRatio: 1.2 })
+    expect(tightenCaptions({ captionBudget: false, transcriptSizeRatio: 1.6 }).transcriptSizeRatio).toBe(1.6)
+  })
+})

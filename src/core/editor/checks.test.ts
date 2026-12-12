@@ -87,3 +87,15 @@ describe('silence, cursor, length, text, typing, camera', () => {
     expect(checksHeading(runChecks(base(), ctx()))).toBe('all clear')
   })
 })
+
+describe('captions over the budget (S5)', () => {
+  it('warns when the editor counts cues over the budget and tightens as one edit', () => {
+    const p = { ...base(), transcript: { language: 'en', generatedAt: 'x', words: [{ text: 'Hi', startMs: 100, endMs: 300 }] } }
+    const c = by(runChecks(p, ctx({ cuesOverBudget: 3 })), 'captionsOverBudget')
+    expect(c).toMatchObject({ level: 'look', fix: { label: 'Tighten' } })
+    const fixed = applyCheckFix(c, p, ctx({ cuesOverBudget: 3 }))!
+    expect(fixed.config.captionBudget).toBe(true)
+    expect(fixed.config.transcriptSizeRatio).toBe(1.2)
+    expect(by(runChecks(fixed, ctx({ cuesOverBudget: 0 })), 'captionsOverBudget').level).toBe('ok')
+  })
+})

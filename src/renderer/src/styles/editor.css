@@ -4283,3 +4283,23 @@ textarea.input,
   color: var(--text-on-accent);
   font-weight: 500;
 }
+
+/* Word budget (spec S5): one line under the caption style with Tighten */
+.budget {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--row);
+}
+
+.budget__text {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--text2);
+}
+
+.budget__text b {
+  color: var(--text);
+  font-weight: 600;
+}

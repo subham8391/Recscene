@@ -35,7 +35,7 @@ import type { Project } from '@core/project'
 import { drawMask } from './maskDraw'
 import { keyWidth, labelAt, labelMetrics, shortcutEvents } from '@core/editor/shortcuts'
 import { deviceGain, masterGain, micGain, musicGain, musicSegments, systemGain } from '@core/editor/audio'
-import { buildCues, captionMetrics, CUE_DEFAULTS, cueAt, ONE_LINE, spokenIndex } from '@core/editor/captions'
+import { buildCues, captionMetrics, cueAt, cueOptionsFor, spokenIndex } from '@core/editor/captions'
 import { buildMicChain, peakOf, toMono } from './micGraph'
 
 export interface ExportInput {
@@ -309,7 +309,7 @@ export async function runExport(
   const camFilter = cameraFilter(input.lut ? { ...cfg, lut: 'original' } : cfg)
   if (cfg.sharpen01 > 0.001) ensureSharpenFilter(cfg.sharpen01)
   const shortcuts = shortcutEvents(project.recording.keys, cfg)
-  const cues = project.transcript ? buildCues(project.transcript.words, cfg.captionOneLine ? ONE_LINE : CUE_DEFAULTS) : []
+  const cues = project.transcript ? buildCues(project.transcript.words, cueOptionsFor(cfg)) : []
 
   const canvas = new OffscreenCanvas(size.width, size.height)
   const ctx = canvas.getContext('2d', { alpha: false })

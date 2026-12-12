@@ -38,6 +38,8 @@ export interface CaptionConfig {
   captionBackground: boolean
   /** Board: shorter cues, one line at a time. */
   captionOneLine: boolean
+  /** Spec S5: the word budget, three to seven real strings on screen; cues never over 7 words. */
+  captionBudget: boolean
   /** Spec 207: "auto" or a locale identifier for the next generation. */
   transcriptLanguage: string
   /** Specs 205–206: which on-device engine the next generation uses. */
@@ -58,6 +60,7 @@ export const defaultCaptionConfig: CaptionConfig = {
   captionHighlightWord: true,
   captionBackground: true,
   captionOneLine: false,
+  captionBudget: false,
   transcriptLanguage: 'auto',
   transcriptMethod: 'whisper',
   whisperModel: 'base',
@@ -95,6 +98,31 @@ export interface CueOptions {
 
 export const CUE_DEFAULTS: CueOptions = { maxWords: 8, maxMs: 4000, gapMs: 900 }
 export const ONE_LINE: CueOptions = { maxWords: 4, maxMs: 2200, gapMs: 600 }
+/** Spec S5: the word budget. */
+export const BUDGET: CueOptions = { maxWords: 7, maxMs: 3200, gapMs: 700 }
+export const WORD_BUDGET = 7
+export const BUDGET_MIN_SIZE = 1.2
+
+/** The cue options a project's caption settings ask for. */
+export function cueOptionsFor(c: Pick<CaptionConfig, 'captionOneLine' | 'captionBudget'>): CueOptions {
+  return c.captionBudget ? BUDGET : c.captionOneLine ? ONE_LINE : CUE_DEFAULTS
+}
+
+/** Cues over the word budget. */
+export function cuesOverBudget(cues: readonly Cue[], budget = WORD_BUDGET): Cue[] {
+  return cues.filter((c) => c.words.filter((w) => !w.hidden).length > budget)
+}
+
+/** "Word budget · 3 cues over 7 words", or that every cue fits. */
+export function budgetLine(cues: readonly Cue[]): string {
+  const n = cuesOverBudget(cues).length
+  return n === 0 ? `Every cue fits the ${WORD_BUDGET}-word budget` : `${n} cue${n === 1 ? '' : 's'} over ${WORD_BUDGET} words`
+}
+
+/** The Tighten edit: budgeted cues, and a size that stays legible in a vertical frame. */
+export function tightenCaptions<T extends Pick<CaptionConfig, 'captionBudget' | 'transcriptSizeRatio'>>(c: T): T {
+  return { ...c, captionBudget: true, transcriptSizeRatio: Math.max(BUDGET_MIN_SIZE, c.transcriptSizeRatio) }
+}
 
 /** Groups the visible words into cues; a cue ends at a long gap, a sentence end, or the limits. */
 export function buildCues(words: readonly TranscriptWord[], options: CueOptions = CUE_DEFAULTS): Cue[] {

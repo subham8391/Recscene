@@ -10,10 +10,11 @@ import { MIN_ZOOM_MS, removeZoom, updateZoom } from './zooms'
 import type { TimeRange } from './speech'
 import type { ShareTargetId } from './shareTargets'
 import type { ExportSettings } from './exportSettings'
+import { tightenCaptions, WORD_BUDGET } from './captions'
 import { highlightTargetFor } from './highlight'
 
 export type CheckLevel = 'ok' | 'look' | 'show'
-export type CheckId = 'zoomAcrossCut' | 'captionUnderCamera' | 'silenceEdges' | 'cursorLeavesFrame' | 'tooLong' | 'textTooSmall' | 'typingAtOneX' | 'cameraHidden' | 'unfinished'
+export type CheckId = 'zoomAcrossCut' | 'captionUnderCamera' | 'captionsOverBudget' | 'silenceEdges' | 'cursorLeavesFrame' | 'tooLong' | 'textTooSmall' | 'typingAtOneX' | 'cameraHidden' | 'unfinished'
 
 export interface CheckFix {
   label: string
@@ -49,6 +50,8 @@ export interface CheckContext {
   matteState: 'idle' | 'running' | 'ready' | 'failed'
   cutoutInUse: boolean
   generating: boolean
+  /** Spec S5: cues over the word budget, counted by the editor. */
+  cuesOverBudget?: number
 }
 
 /** Output length each destination accepts, in milliseconds; null means no limit. */
@@ -133,6 +136,13 @@ export function runChecks(p: Project, ctx: CheckContext): Check[] {
     ? { id: 'captionUnderCamera', level: 'look', text: 'Captions sit under the camera overlay at the bottom', fix: { label: 'Move under screen' } }
     : { id: 'captionUnderCamera', level: 'ok', text: 'Captions have their own room' })
 
+  if (p.config.showTranscript && p.transcript) {
+    const n = ctx.cuesOverBudget ?? 0
+    out.push(n > 0 && !p.config.captionBudget
+      ? { id: 'captionsOverBudget', level: 'look', text: `${n} caption${n === 1 ? '' : 's'} over the ${WORD_BUDGET}-word budget · hard to read at a glance`, fix: { label: 'Tighten' } }
+      : { id: 'captionsOverBudget', level: 'ok', text: 'Captions fit the word budget' })
+  }
+
   if (ctx.speech && p.recording.microphone) {
     const e = edgeSilence(ctx.speech, ctx.clips)
     out.push(e.startMs > EDGE_SILENCE_MS || e.endMs > EDGE_SILENCE_MS
@@ -182,6 +192,7 @@ export function applyCheckFix(check: Check, p: Project, ctx: CheckContext): Proj
       return hit.edgeMs - z.startMs >= MIN_ZOOM_MS ? { ...p, zooms: updateZoom(p.zooms, z.id, { endMs: hit.edgeMs }) } : { ...p, zooms: removeZoom(p.zooms, z.id) }
     }
     case 'captionUnderCamera': return { ...p, config: { ...p.config, captionPosition: 'under-screen' } }
+    case 'captionsOverBudget': return { ...p, config: tightenCaptions(p.config) }
     case 'silenceEdges': {
       if (!ctx.speech?.length) return null
       const list = sortedClips(ctx.clips)

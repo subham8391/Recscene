@@ -26,7 +26,7 @@ import { DeviceFrameLayer } from './DeviceFrame'
 import { frameByKey, layoutFrame } from '@core/editor/deviceFrames'
 import { screenBlurPx } from '@core/editor/camera'
 import type { CursorTypeChange } from '@core/editor/cursor'
-import { buildCues, CUE_DEFAULTS, ONE_LINE } from '@core/editor/captions'
+import { buildCues, cueOptionsFor } from '@core/editor/captions'
 import { shortcutEvents } from '@core/editor/shortcuts'
 import { drawMask } from './maskDraw'
 
@@ -616,7 +616,7 @@ export const Stage = forwardRef<StageHandle, Props>(function Stage({ project, fa
           </div>
         )}
         {project.transcript && (
-          <CaptionLayer cues={buildCues(project.transcript.words, project.config.captionOneLine ? ONE_LINE : CUE_DEFAULTS)} config={project.config} sourceMs={sourceMs} screen={{ x: inner.x - output.x, y: inner.y - output.y, width: inner.width, height: inner.height }} output={{ width: output.width, height: output.height }} />
+          <CaptionLayer cues={buildCues(project.transcript.words, cueOptionsFor(project.config))} config={project.config} sourceMs={sourceMs} screen={{ x: inner.x - output.x, y: inner.y - output.y, width: inner.width, height: inner.height }} output={{ width: output.width, height: output.height }} />
         )}
         <div style={{ display: 'none' }}>
         </div>
