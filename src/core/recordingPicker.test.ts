@@ -212,3 +212,13 @@ describe('device source (spec 6)', () => {
     expect(deviceErrorMessage('Permission denied: camera', 'display')).toBe('Permission denied: camera')
   })
 })
+
+describe('windowsForPicker', () => {
+  it('lists on-screen windows first and filters by app or title', async () => {
+    const { windowsForPicker } = await import('./recordingPicker')
+    const w = (id: number, app: string, title: string, onScreen?: boolean) => ({ id, app, title, onScreen, bundleId: 'x', pid: 1, x: 0, y: 0, width: 800, height: 600 })
+    const list = [w(1, 'Notes', 'Ideas', false), w(2, 'Safari', 'Docs', true), w(3, 'Recscene', 'Recscene'), w(4, 'Notes', 'Plan', false)]
+    expect(windowsForPicker(list, '').map((x) => x.id)).toEqual([2, 3, 1, 4])
+    expect(windowsForPicker(list, 'notes').map((x) => x.id)).toEqual([1, 4])
+  })
+})

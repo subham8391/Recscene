@@ -23,6 +23,8 @@ export interface AppTarget {
 
 export interface WindowTarget {
   id: number
+  /** False for a window on another Space or minimised; absent from older helpers, which only list on-screen windows. */
+  onScreen?: boolean
   title: string
   app: string
   bundleId: string

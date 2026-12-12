@@ -235,6 +235,8 @@ struct AppInfo: Codable {
 
 struct WindowInfo: Codable {
     var id: UInt32
+    /// False for a window on another Space or minimised; the picker lists those after the visible ones.
+    var onScreen: Bool = true
     var title: String
     var app: String
     var bundleId: String

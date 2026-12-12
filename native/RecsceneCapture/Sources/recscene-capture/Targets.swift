@@ -5,7 +5,9 @@ import ScreenCaptureKit
 enum Targets {
     static func shareableContent() async throws -> SCShareableContent {
         do {
-            return try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            // Windows on other Spaces and minimised ones are listed too (the picker sorts on-screen first); a
+            // window capture follows the window wherever it is, so a full-screen app on the current Space is no bar.
+            return try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         } catch {
             if !CGPreflightScreenCaptureAccess() { throw ProtocolError.permission("screen") }
             throw error
@@ -25,11 +27,12 @@ enum Targets {
                 scale: scale, isMain: d.displayID == main)
         }
         let windows = content.windows
-            .filter { $0.windowLayer == 0 && $0.frame.width >= 50 && $0.frame.height >= 50 }
+            .filter { $0.windowLayer == 0 && $0.frame.width >= 50 && $0.frame.height >= 50 && ($0.isOnScreen || !($0.title ?? "").isEmpty) }
             .compactMap { w -> WindowInfo? in
                 guard let app = w.owningApplication else { return nil }
                 return WindowInfo(
                     id: w.windowID,
+                    onScreen: w.isOnScreen,
                     title: w.title ?? "",
                     app: app.applicationName,
                     bundleId: app.bundleIdentifier,

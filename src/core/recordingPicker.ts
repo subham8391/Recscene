@@ -350,3 +350,10 @@ export function deviceErrorMessage(message: string, source: RecordRequest['sourc
   if (/not found|disconnected|reconnect/i.test(message)) return 'Device not found — make sure it is still connected, then try again.'
   return message
 }
+
+/** The picker's window rows: the ones on screen first, then windows on other Spaces or minimised, in the helper's order. */
+export function windowsForPicker(windows: readonly WindowTarget[], filter: string): WindowTarget[] {
+  const q = filter.trim().toLowerCase()
+  const shown = windows.filter((w) => !q || `${w.app} ${w.title}`.toLowerCase().includes(q))
+  return [...shown.filter((w) => w.onScreen !== false), ...shown.filter((w) => w.onScreen === false)]
+}

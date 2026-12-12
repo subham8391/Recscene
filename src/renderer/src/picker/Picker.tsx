@@ -31,8 +31,7 @@ import {
   deviceStatus,
   NO_DEVICE,
   PICK_DEVICE_FIRST,
-  selectedDevice
-} from '@core/recordingPicker'
+  selectedDevice, windowsForPicker } from '@core/recordingPicker'
 import { useCameraStream } from './useCameraStream'
 import { PURPOSES, purposeById, purposeFor } from '@core/recordingPurpose'
 
@@ -225,7 +224,7 @@ export function Picker(): React.JSX.Element {
 
   const localArea = area ? toLocal(area) : null
   const permissions = state.permissions
-  const windows = state.windows.filter((w) => `${w.app} ${w.title}`.toLowerCase().includes(windowFilter.toLowerCase()))
+  const windows = windowsForPicker(state.windows, windowFilter)
   const showArea = source === 'area' && localArea
   const cover = phase.kind === 'cover'
 
@@ -302,7 +301,7 @@ export function Picker(): React.JSX.Element {
                   <li key={w.id}>
                     <button type="button" role="option" aria-selected={windowId === w.id} className={`window${windowId === w.id ? ' window--on' : ''}`} onClick={() => setWindowId(w.id)}>
                       <span className="window__app">{w.app}</span>
-                      <span className="window__title">{w.title || 'Untitled'}</span>
+                      <span className="window__title">{w.title || 'Untitled'}{w.onScreen === false && <span className="muted"> · another Space</span>}</span>
                       <span className="muted">{Math.round(w.width)}×{Math.round(w.height)}</span>
                     </button>
                   </li>
