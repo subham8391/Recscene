@@ -6,7 +6,7 @@ import type { SessionState } from '@core/recordingSession'
 import type { SpeakerNotesPrefs } from '@core/speakerNotes'
 import type { OpenedProject } from '@core/projectFile'
 import type { ExportSettings, ExportTarget } from '@core/editor/exportSettings'
-import type { DirectorReply, ProjectBrief } from '@core/editor/director'
+import type { DirectorReply, ProjectBrief, Recipe } from '@core/editor/director'
 import type { ProjectSummary, UnfinishedRecording } from '@core/projectsHome'
 import type { MusicTrack } from '@core/editor/audio'
 import type { Transcript, TranscriptMethod, WhisperModel } from '@core/editor/captions'
@@ -143,7 +143,11 @@ const api = {
   /** Design system (Director): a sentence and the project's structure go to the chosen model; a plan comes back. */
   director: {
     plan: (request: string, brief: ProjectBrief): Promise<DirectorReply> => ipcRenderer.invoke('director:plan', request, brief) as Promise<DirectorReply>,
-    check: (): Promise<{ ok: boolean; detail: string }> => ipcRenderer.invoke('director:check') as Promise<{ ok: boolean; detail: string }>
+    check: (): Promise<{ ok: boolean; detail: string }> => ipcRenderer.invoke('director:check') as Promise<{ ok: boolean; detail: string }>,
+    /** Spec S6: plans kept as recipes in the app data folder. */
+    recipes: (): Promise<Recipe[]> => ipcRenderer.invoke('director:recipes') as Promise<Recipe[]>,
+    saveRecipe: (recipe: Recipe): Promise<string> => ipcRenderer.invoke('director:saveRecipe', recipe) as Promise<string>,
+    openRecipes: (): Promise<void> => ipcRenderer.invoke('director:openRecipes') as Promise<void>
   },
   /** Spec 292: AI voice-overs through the user's own provider key; only the text leaves the Mac. */
   aiVoice: {

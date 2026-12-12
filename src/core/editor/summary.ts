@@ -8,7 +8,7 @@ import { defaultProjectConfig, type Project } from '../project'
 import { isAutoType } from './zooms'
 
 export interface SummaryAction {
-  id: 'review' | 'undoAll' | 'undo'
+  id: 'review' | 'undoAll' | 'undo' | 'saveRecipe'
   label: string
 }
 

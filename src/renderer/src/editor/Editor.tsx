@@ -93,7 +93,7 @@ import { Disclosure } from './Disclosure'
 import { outputRatio } from '@core/editor/aspect'
 import { sceneCards, TIMELINE_MODE_KEY, timelineModeFrom, type SceneCard, type TimelineMode } from '@core/editor/story'
 import { isFreshRecording, NOTHING_AUTOMATIC, openingSummary, passSummary, withoutAutomaticChanges, type Summary } from '@core/editor/summary'
-import { applyPlan, describeStep, directorPromise, directorSettingsFrom, planSummaryText, projectBrief, type DirectorScope, type DirectorSettings, type PlanStep } from '@core/editor/director'
+import { applyPlan, describeStep, directorPromise, directorSettingsFrom, planSummaryText, projectBrief, recipeFrom, type DirectorScope, type DirectorSettings, type PlanStep, type Recipe } from '@core/editor/director'
 import { shareTarget } from '@core/editor/shareTargets'
 import { applyCheckFix, runChecks, type CheckContext } from '@core/editor/checks'
 import { highlightCut, highlightSummary, openingHighlight, type HighlightInput } from '@core/editor/highlight'
@@ -153,6 +153,10 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   /** The Director's Preview: the plan applied to a copy, shown but never recorded. */
   const [previewProject, setPreviewProject] = useState<Project | null>(null)
   const [director, setDirector] = useState<DirectorSettings>(() => directorSettingsFrom({}))
+  const [recipes, setRecipes] = useState<Recipe[]>([])
+  /** Spec S6: the last plan the Director applied, until it is saved as a recipe. */
+  const lastPlan = useRef<{ request: string; steps: PlanStep[] } | null>(null)
+  useEffect(() => { void window.recscene.director.recipes().then(setRecipes) }, [])
   const [speedOpen, setSpeedOpen] = useState(false)
   const [aspectOpen, setAspectOpen] = useState(false)
   const [saved, setSaved] = useState<{ at: string | null; dirty: boolean; toast: string | null }>({ at: opened.project.lastSavedAt ?? null, dirty: !!openingCut, toast: null })
@@ -610,8 +614,9 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     cuesOverBudget: cuesOverBudget(cues).length
   })
   const askDirector = (request: string): ReturnType<typeof window.recscene.director.plan> => window.recscene.director.plan(request, projectBrief(project, sourceDurationMs, sourceMs, directorScope))
-  const applyDirector = (steps: PlanStep[], thenEdit: boolean): void => {
+  const applyDirector = (steps: PlanStep[], thenEdit: boolean, request = ''): void => {
     setPreviewProject(null)
+    lastPlan.current = { request, steps }
     const r = applyPlan(project, steps, planContext)
     const changed = r.applied.some((st) => st.kind !== 'shareTarget' && st.kind !== 'aiVoice')
     if (changed) edit(r.project)
@@ -619,7 +624,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
       if (e.kind === 'shareTarget') { const t = shareTarget(e.id); if (t.settings) void window.recscene.export.saveSettings(t.settings, false) }
       else generateAiVoiceOver(e.text, e.voiceId, undefined, Math.max(0, Math.min(sourceDurationMs, e.atMs)))
     }
-    setSummary({ lead: 'The Director applied the plan.', text: planSummaryText(r.applied, r.skipped), actions: changed ? [{ id: 'review', label: 'Review' }, { id: 'undo', label: 'Undo' }] : [{ id: 'review', label: 'Review' }] })
+    setSummary({ lead: 'The Director applied the plan.', text: planSummaryText(r.applied, r.skipped), actions: [{ id: 'review', label: 'Review' }, ...(changed ? [{ id: 'undo' as const, label: 'Undo' }] : []), { id: 'saveRecipe', label: 'Save as recipe…' }] })
     if (thenEdit && changed) {
       setTimelineMode('tracks')
       const newZoom = r.project.zooms.find((z) => !project.zooms.some((o) => o.id === z.id))
@@ -1060,6 +1065,14 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
             if (id === 'review') { setTimelineMode('story'); setPanel('zooms'); run('closeSidebarItem') }
             else if (id === 'undoAll') { edit(withoutAutomaticChanges(project)); setSummary(null); notify('Automatic changes removed', { label: 'Redo', run: () => run('redo') }) }
             else if (id === 'undo') { run('undo'); setSummary(null) }
+            else if (id === 'saveRecipe') {
+              const plan = lastPlan.current
+              if (!plan) return
+              const name = window.prompt('Name this recipe', plan.request.slice(0, 40) || 'Treatment')
+              if (!name) return
+              const recipe = recipeFrom(name, plan.request, plan.steps, sourceDurationMs)
+              void window.recscene.director.saveRecipe(recipe).then(() => window.recscene.director.recipes()).then((list) => { setRecipes(list); notify(`Recipe saved · ${recipe.name}`) }).catch((e: unknown) => notify(e instanceof Error ? e.message : String(e)))
+            }
           }}
         />
         <Stage
@@ -1530,7 +1543,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           onClose={() => setPresetsOpen(false)}
         />
       )}
-      {overlay && <CommandMenu mode={overlay} actions={withOverrides(ACTIONS, prefs.shortcutOverrides)} director={{ scope: directorScope?.label ?? null, promise: directorPromise(director), ask: askDirector, describe: describeStep, formatTime: (ms) => formatTransport(ms).slice(0, -1), onApply: (steps) => applyDirector(steps, false), onEdit: (steps) => applyDirector(steps, true), onPreview: previewDirector }} onRun={(id) => { setOverlay(null); run(id) }} onClose={() => { setOverlay(null); setPreviewProject(null) }} />}
+      {overlay && <CommandMenu mode={overlay} actions={withOverrides(ACTIONS, prefs.shortcutOverrides)} director={{ scope: directorScope?.label ?? null, promise: directorPromise(director), ask: askDirector, describe: describeStep, formatTime: (ms) => formatTransport(ms).slice(0, -1), onApply: (steps) => applyDirector(steps, false), onEdit: (steps) => applyDirector(steps, true), onPreview: previewDirector, recipes, durationMs: sourceDurationMs }} onRun={(id) => { setOverlay(null); run(id) }} onClose={() => { setOverlay(null); setPreviewProject(null) }} />}
       {lutStudioOpen && <LutStudio onClose={() => setLutStudioOpen(false)} onCreate={(name, cube) => { void window.recscene.project.saveLut(name, cube).then((file) => { edit({ ...project, config: { ...project.config, lut: customLutId(file), lutIntensity: 1 } }); setLutStudioOpen(false); notify('Camera LUT preset created') }).catch((e: unknown) => notify(e instanceof Error ? e.message : String(e))) }} />}
       {snowSeason && snowOn && <Snow paused={exporting} />}
       {exporting && (

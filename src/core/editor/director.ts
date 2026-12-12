@@ -488,3 +488,45 @@ export function directorMessages(brief: ProjectBrief, request: string): { system
   const scope = brief.scope ? `Scope: ${brief.scope.label} (${brief.scope.startMs}–${brief.scope.endMs} ms).\n` : ''
   return { system: DIRECTOR_SYSTEM, user: `${scope}Project brief (JSON):\n${JSON.stringify(brief)}\n\nRequest: ${request.trim()}` }
 }
+
+// --- Recipes (spec S6) -------------------------------------------------------------------
+
+/** A plan the Director applied once, kept to run on the next recording: times as fractions of the recording. */
+export interface Recipe {
+  name: string
+  request: string
+  createdAt: string
+  /** Steps whose time fields are fractions 0–1 of the recording they were made on. */
+  steps: PlanStep[]
+}
+
+const TIME_FIELDS = ['startMs', 'endMs', 'atMs'] as const
+
+const mapTimes = (step: PlanStep, f: (ms: number) => number): PlanStep => {
+  const out = { ...step } as PlanStep & Record<string, unknown>
+  for (const k of TIME_FIELDS) if (typeof out[k] === 'number') out[k] = f(out[k] as number)
+  return out as PlanStep
+}
+
+/** The recipe of a plan: every time rebased onto 0–1 of the recording it was applied to. */
+export function recipeFrom(name: string, request: string, steps: readonly PlanStep[], durationMs: number, now = new Date()): Recipe {
+  const d = Math.max(1, durationMs)
+  return { name: name.trim() || 'Untitled recipe', request, createdAt: now.toISOString(), steps: steps.map((s) => mapTimes(s, (ms) => Math.max(0, Math.min(1, ms / d)))) }
+}
+
+/** The recipe's steps on another recording: fractions back to milliseconds, rounded to the frame. */
+export function applyRecipe(recipe: Recipe, durationMs: number): PlanStep[] {
+  return recipe.steps.map((s) => mapTimes(s, (f) => Math.round(f * durationMs)))
+}
+
+/** A safe file name for a recipe. */
+export const recipeFileName = (name: string): string => `${name.trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').slice(0, 80) || 'Untitled recipe'}.json`
+
+/** Reads a recipe file's JSON, refusing anything that is not a recipe. */
+export function recipeFromJson(raw: unknown): Recipe | null {
+  const o = raw as Partial<Recipe> | null
+  if (!o || typeof o !== 'object' || typeof o.name !== 'string' || !Array.isArray(o.steps)) return null
+  const steps: PlanStep[] = []
+  for (const s of o.steps) { const r = parseStep(s); if ('step' in r) steps.push(r.step) }
+  return { name: o.name, request: typeof o.request === 'string' ? o.request : '', createdAt: typeof o.createdAt === 'string' ? o.createdAt : new Date(0).toISOString(), steps }
+}

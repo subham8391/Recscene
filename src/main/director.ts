@@ -1,6 +1,7 @@
 import { join } from 'node:path'
-import { app, ipcMain, net } from 'electron'
-import { directorMessages, directorModel, directorSettingsFrom, NO_LOCAL_MODEL, NO_OPENAI_KEY, parsePlan, type DirectorReply, type DirectorSettings, type ProjectBrief } from '@core/editor/director'
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { app, ipcMain, net, shell } from 'electron'
+import { directorMessages, directorModel, directorSettingsFrom, NO_LOCAL_MODEL, NO_OPENAI_KEY, parsePlan, recipeFileName, recipeFromJson, type DirectorReply, type DirectorSettings, type ProjectBrief, type Recipe } from '@core/editor/director'
 import type { Preferences } from './preferences'
 import { SecretStore } from './secrets'
 
@@ -19,6 +20,42 @@ export class DirectorService {
   constructor(private readonly prefs: Preferences) {
     ipcMain.handle('director:plan', (_e, request: string, brief: ProjectBrief) => this.plan(request, brief))
     ipcMain.handle('director:check', () => this.check())
+    // Spec S6: recipes, plans kept to run on the next recording, as JSON files the person can see.
+    ipcMain.handle('director:recipes', () => this.recipes())
+    ipcMain.handle('director:saveRecipe', (_e, recipe: Recipe) => this.saveRecipe(recipe))
+    ipcMain.handle('director:openRecipes', () => this.openRecipes())
+  }
+
+  private recipesDir(): string {
+    return join(app.getPath('userData'), 'recipes')
+  }
+
+  async recipes(): Promise<Recipe[]> {
+    const dir = this.recipesDir()
+    const names = await readdir(dir).catch(() => [] as string[])
+    const out: Recipe[] = []
+    for (const n of names.filter((f) => f.endsWith('.json')).sort()) {
+      try {
+        const r = recipeFromJson(JSON.parse(await readFile(join(dir, n), 'utf8')))
+        if (r) out.push(r)
+      } catch {
+        /* not a recipe */
+      }
+    }
+    return out
+  }
+
+  async saveRecipe(recipe: Recipe): Promise<string> {
+    const dir = this.recipesDir()
+    await mkdir(dir, { recursive: true })
+    const path = join(dir, recipeFileName(recipe.name))
+    await writeFile(path, JSON.stringify(recipe, null, 2))
+    return path
+  }
+
+  async openRecipes(): Promise<void> {
+    await mkdir(this.recipesDir(), { recursive: true })
+    await shell.openPath(this.recipesDir())
   }
 
   private settings(): DirectorSettings {

@@ -4303,3 +4303,15 @@ textarea.input,
   color: var(--text);
   font-weight: 600;
 }
+
+/* Director recipes (spec S6) */
+.plan__chip--recipe {
+  background: var(--accent);
+  color: var(--text-on-accent);
+  margin-right: 8px;
+}
+
+.cmd__row--recipe > span {
+  display: inline-flex;
+  align-items: center;
+}
