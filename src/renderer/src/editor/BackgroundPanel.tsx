@@ -91,7 +91,7 @@ export function BackgroundPanel({ project, assetsUrl, backgroundImageUrl, onConf
 
       {c.backgroundType === 'color' && (
         <section className="sec">
-          <div className="grid2">
+          <div className="colorrow">
             <input className="input" value={hex} onChange={(e) => { setHex(e.target.value); if (isHexColor(e.target.value)) onConfig({ backgroundColor: e.target.value }) }} aria-label="Background colour hex" />
             <input type="color" value={isHexColor(c.backgroundColor) ? c.backgroundColor : '#000000'} onChange={(e) => { setHex(e.target.value); onConfig({ backgroundColor: e.target.value }) }} aria-label="Background colour" />
           </div>
