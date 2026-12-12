@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { agoLabel } from '@core/time'
-import { CAPTION_SIZE_MAX, CAPTION_SIZE_MIN, CAPTION_SIZE_PRESETS, downloadLabel, EDIT_EMPTY, EDIT_HINT, ENGINE_NOTE, fillerRanges, languageName, longPauses, NO_MIC, PROMPT_HELP, WHISPER_LANGUAGES, WHISPER_MODELS, WHISPER_NOTE, wordIsCut, type CaptionConfig, type Transcript, type TranscriptWord, type WhisperModel } from '@core/editor/captions'
+import { tightenCaptions, WORD_BUDGET, CAPTION_SIZE_MAX, CAPTION_SIZE_MIN, CAPTION_SIZE_PRESETS, downloadLabel, EDIT_EMPTY, EDIT_HINT, ENGINE_NOTE, fillerRanges, languageName, longPauses, NO_MIC, PROMPT_HELP, WHISPER_LANGUAGES, WHISPER_MODELS, WHISPER_NOTE, wordIsCut, type CaptionConfig, type Transcript, type TranscriptWord, type WhisperModel } from '@core/editor/captions'
 import type { Clip } from '@core/editor/clips'
 import { formatTimecode } from '@core/time'
 
@@ -14,10 +14,12 @@ interface PanelProps {
   progress: { task: string; value: number } | null
   onConfig: (patch: Partial<CaptionConfig>) => void
   onAction: (id: string) => void
+  /** Spec S5: the word-budget line, written by the editor from the cues. */
+  budgetText: string
 }
 
 /** The Captions inspector from the Captions board (specs 205–212). */
-export function CaptionsPanel({ config, transcript, hasMic, generating, progress, onConfig, onAction }: PanelProps): React.JSX.Element {
+export function CaptionsPanel({ config, transcript, hasMic, generating, progress, onConfig, onAction, budgetText }: PanelProps): React.JSX.Element {
   const [locales, setLocales] = useState<string[]>([])
   const [models, setModels] = useState<Partial<Record<WhisperModel, boolean>>>({})
   useEffect(() => {
@@ -109,6 +111,14 @@ export function CaptionsPanel({ config, transcript, hasMic, generating, progress
               <label className="toggle"><span><b>Background box</b><small>Dark panel behind the text for contrast.</small></span><input type="checkbox" checked={config.captionBackground} onChange={(e) => onConfig({ captionBackground: e.target.checked })} /></label>
               <label className="toggle"><span><b>One line at a time</b><small>Shorter lines, more cue changes.</small></span><input type="checkbox" checked={config.captionOneLine} onChange={(e) => onConfig({ captionOneLine: e.target.checked })} /></label>
             </div>
+            {transcript && (
+              <div className="budget">
+                <span className="budget__text"><b>Word budget</b> · {budgetText}</span>
+                {config.captionBudget
+                  ? <button type="button" className="btn btn--ghost btn--sm" onClick={() => onConfig({ captionBudget: false })}>Loosen</button>
+                  : <button type="button" className="btn btn--ghost btn--sm" title={`Cues of at most ${WORD_BUDGET} words, and a size that stays legible in a vertical frame`} onClick={() => onConfig(tightenCaptions(config))}>Tighten</button>}
+              </div>
+            )}
           </section>
           <section className="sec">
             <h3>Export transcript</h3>

@@ -10,7 +10,7 @@ import { maskLabel, moveMask, type Mask } from '@core/editor/masks'
 import { SHIFT_WARNING } from '@core/editor/maskShift'
 import { moveVoiceOver, VOICEOVER_EMPTY_TRACK, voiceOverLabel, type VoiceOver } from '@core/editor/voiceovers'
 import { countOf, isShown, shortcutEvents } from '@core/editor/shortcuts'
-import { buildCues, CUE_DEFAULTS, cueText, ONE_LINE } from '@core/editor/captions'
+import { buildCues, cueOptionsFor, cueText } from '@core/editor/captions'
 import { outputToSource } from '@core/editor/clips'
 import type { Project } from '@core/project'
 import { formatClock } from '@core/recordingPicker'
@@ -130,7 +130,7 @@ export function Timeline(props: Props): React.JSX.Element {
   const [tracksOpen, setTracksOpen] = useState(false)
   const [chipMenu, setChipMenu] = useState<{ timeMs: number; label: string; hidden: boolean; x: number; y: number } | null>(null)
   const shortcuts = useMemo(() => shortcutEvents(project.recording.keys, project.config), [project.recording.keys, project.config])
-  const cues = useMemo(() => (project.transcript ? buildCues(project.transcript.words, project.config.captionOneLine ? ONE_LINE : CUE_DEFAULTS) : []), [project.transcript, project.config.captionOneLine])
+  const cues = useMemo(() => (project.transcript ? buildCues(project.transcript.words, cueOptionsFor({ captionOneLine: project.config.captionOneLine, captionBudget: project.config.captionBudget })) : []), [project.transcript, project.config.captionOneLine, project.config.captionBudget])
   useEffect(() => {
     if (!voiceMenu) return
     const close = (): void => setVoiceMenu(null)

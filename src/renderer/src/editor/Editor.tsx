@@ -74,7 +74,7 @@ import { AudioPanel } from './AudioPanel'
 import { CaptionsPanel, TranscriptEditor } from './CaptionsPanel'
 import { PresetsPopover } from './PresetsPopover'
 import { applyPreset, type Preset } from '@core/editor/presets'
-import { buildCues, CUE_DEFAULTS, cutRanges, detectFillers, fillerRanges, GENERATING_TOAST, longPauses, ONE_LINE, REGENERATE_WARNING, replaceWordText, setWordsHidden, subtitleFile, tightenPause, timedCues, wordsRange, type SubtitleFormat } from '@core/editor/captions'
+import { budgetLine, buildCues, cueOptionsFor, cuesOverBudget, cutRanges, WORD_BUDGET, detectFillers, fillerRanges, GENERATING_TOAST, longPauses, REGENERATE_WARNING, replaceWordText, setWordsHidden, subtitleFile, tightenPause, timedCues, wordsRange, type SubtitleFormat } from '@core/editor/captions'
 import { backgroundSource, deviceGain, masterGain, micGain, musicGain, systemGain } from '@core/editor/audio'
 import { silenceGaps as gapsOf, speechRanges, type TimeRange } from '@core/editor/speech'
 import { ENABLE_QUESTION, isShown, setAllHidden, setHidden, setHiddenForLabel, setKindDisabled, shortcutEvents } from '@core/editor/shortcuts'
@@ -419,7 +419,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
 
   const setClips = (next: Clip[]): void => edit({ ...project, clips: next })
   // Specs 205–212, 289–290: transcript generation and edit-by-transcript.
-  const cues = useMemo(() => (project.transcript ? buildCues(project.transcript.words, project.config.captionOneLine ? ONE_LINE : CUE_DEFAULTS) : []), [project.transcript, project.config.captionOneLine])
+  const cues = useMemo(() => (project.transcript ? buildCues(project.transcript.words, cueOptionsFor({ captionOneLine: project.config.captionOneLine, captionBudget: project.config.captionBudget })) : []), [project.transcript, project.config.captionOneLine, project.config.captionBudget])
   const generateTranscript = (): void => {
     if (!opened.media.mic) return notify('No microphone recorded')
     if (project.transcript && !window.confirm(REGENERATE_WARNING)) return
@@ -606,7 +606,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     ratio: outputRatio(project.config.defaultOutputAspectRatio, project.config.recordingCrop ? { width: project.recording.screen.width * project.config.recordingCrop.width, height: project.recording.screen.height * project.config.recordingCrop.height } : project.recording.screen, project.config.backgroundPaddingRatio),
     matteState,
     cutoutInUse,
-    generating
+    generating,
+    cuesOverBudget: cuesOverBudget(cues).length
   })
   const askDirector = (request: string): ReturnType<typeof window.recscene.director.plan> => window.recscene.director.plan(request, projectBrief(project, sourceDurationMs, sourceMs, directorScope))
   const applyDirector = (steps: PlanStep[], thenEdit: boolean): void => {
@@ -1369,6 +1370,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               progress={transcriptProgress}
               onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}
               onAction={run}
+              budgetText={project.config.captionBudget ? `on · every cue under ${WORD_BUDGET} words` : budgetLine(cues)}
             />
           ) : panel === 'audio' ? (
             <AudioPanel
