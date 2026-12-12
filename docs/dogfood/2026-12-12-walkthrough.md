@@ -24,11 +24,13 @@ A real recording through the helper, taken through the new flow (purpose → ope
 2. **Whisper invented a dialogue from silence.** The output was muted, so the spoken narration never reached the mic (mean −73.8 dB) and Whisper base returned 59 words ("No helping them now…") that became captions, the scene title "(soft music)- No helpi…" and a check. Fixed in PR 106: an RMS gate at −60 dBFS, a no-speech filter, and annotations dropped even when split across one-word segments.
 3. **Export to file needs the native save dialog**, which a scripted run cannot reach. A development-only `RECSCENE_EXPORT_DIR` saves there without the dialog (PR 107).
 
-## Still open (not fixed here)
+## Follow-ups, done the same day
 
-- With the Walkthrough purpose promising captions, the transcript is not generated on open; the person has to press Generate transcript. Worth deciding whether a purpose with captions should start the local transcript as the project opens.
-- The widget's Cancel and Restart confirmations are app-modal native dialogs with no parent window; from another Space they cannot be seen, and the IPC waits. A sheet on the widget or an in-widget confirm would be visible wherever the widget is.
-- Nothing in the app says the mic track was silent. A one-line check ("The microphone recorded silence") in the export checks would have caught the muted output before Whisper ran.
-- The export estimate was 169 MB · 3 min 7 s; the real file is 32 MB and took about 7 min with the check suite running beside it. The size estimate is about five times too high for a mostly still screen, and the time estimate assumes an idle machine.
-- A transcript that finds nothing shows "English · 0 cues" and nothing else; a line saying no speech was found (and why: the track is silent) would save the person a second try.
+- The Walkthrough purpose promised captions but left the person to press Generate: a fresh recording whose configuration shows captions now starts the local transcript on open, when the model is already on the Mac (PR 111).
+- The widget's Cancel and Restart confirms were app-modal and invisible from another Space: the widget asks inline now (PR 110).
+- Nothing said the mic track was silent: the checks say "The microphone recorded silence" and the Captions panel explains an empty transcript (PR 108).
+- The size estimate was about five times too high for a still screen: it starts at 40 % of the target and learns this Mac's share from every finished export (PR 109). The time estimate still assumes an idle machine.
+
+## Still open
+
 - A real mouse walkthrough (clicks, cursor, auto zooms) is still to be done by hand; this one exercised everything except the input side.
