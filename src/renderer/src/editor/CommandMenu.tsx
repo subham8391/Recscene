@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { filterActions, formatShortcut, groupActions, type ActionDef } from '@core/editor/actions'
-import { applyRecipe, type DirectorReply, type PlanRow, type PlanStep, type Recipe } from '@core/editor/director'
+import { applyRecipe, parsePartialPlan, type DirectorReply, type PlanRow, type PlanStep, type Recipe } from '@core/editor/director'
 
 /** What the Director needs from the editor (design system, DirectorBar). */
 export interface DirectorProps {
@@ -40,6 +40,12 @@ export function CommandMenu({ mode, actions, director, onRun, onClose }: Props):
   const [asking, setAsking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [previewing, setPreviewing] = useState(false)
+  /** Spec S7: the rows that have closed while the model is still writing. */
+  const [partial, setPartial] = useState<PlanStep[]>([])
+  useEffect(() => {
+    if (!asking) return
+    return window.recscene.director.onProgress((text) => setPartial(parsePartialPlan(text)))
+  }, [asking])
   const results = filterActions(query, actions)
   const groups = groupActions(results)
   // Two or more words read as a sentence for the Director; one word is a command search.
@@ -57,12 +63,13 @@ export function CommandMenu({ mode, actions, director, onRun, onClose }: Props):
   const ask = (text: string): void => {
     if (!director || !text.trim()) return
     setAsking(true)
+    setPartial([])
     setError(null)
     director
       .ask(text)
       .then((r) => setPlan({ request: text, steps: r.steps, answer: r.answer, errors: r.errors }))
       .catch((e: unknown) => setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e)))
-      .finally(() => setAsking(false))
+      .finally(() => { setAsking(false); setPartial([]) })
   }
   const leave = (): void => {
     if (previewing) director?.onPreview(null)
@@ -132,7 +139,20 @@ export function CommandMenu({ mode, actions, director, onRun, onClose }: Props):
           <input autoFocus className="cmd__input" placeholder={mode === 'command' ? (director ? 'Type a command, or tell the Director what to change…' : 'Type a command…') : 'Filter shortcuts...'} value={query} disabled={asking} onChange={(e) => { setQuery(e.target.value); setIndex(0); setPlan(null); setError(null) }} />
           {asking && <span className="cmd__thinking muted">Planning…</span>}
         </div>
-        {plan ? (
+        {asking && director ? (
+          <div className="plan" role="list" aria-label="Plan, arriving">
+            <div className="plan__head muted">{partial.length ? `Planning · ${partial.length} change${partial.length === 1 ? '' : 's'} so far` : 'Planning…'}</div>
+            {partial.map((s, i) => { const d = director.describe(s); return (
+              <div key={i} className="plan__row">
+                <span className="plan__time">{d.timeMs === null ? '—' : director.formatTime(d.timeMs)}</span>
+                <span className="plan__chip" style={{ background: TRACK_VAR[d.track], color: d.track === 'cut' || d.track === 'project' ? 'var(--text)' : 'var(--text-on-accent)' }}>{d.chip}</span>
+                <span className="plan__text">{d.text}</span>
+                <span />
+              </div>
+            ) })}
+            <div className="plan__row plan__row--shimmer" aria-hidden="true"><span className="plan__time">··</span><span className="plan__shimmer" /><span /><span /></div>
+          </div>
+        ) : plan ? (
           <div className="plan" role="list" aria-label="Plan">
             <div className="plan__head muted">{plan.request.startsWith('Recipe · ') ? `Plan from “${plan.request.slice(9)}” · ` : 'Plan · '}{plan.steps.length ? `${plan.steps.length} change${plan.steps.length === 1 ? '' : 's'} · nothing applied yet` : 'no changes'}{director?.scope ? ` · ${director.scope}` : ''}</div>
             {plan.answer && <p className="plan__answer">{plan.answer}</p>}

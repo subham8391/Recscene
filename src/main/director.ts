@@ -18,7 +18,7 @@ export class DirectorService {
   private readonly secrets = new SecretStore(join(app.getPath('userData'), 'secrets.json'))
 
   constructor(private readonly prefs: Preferences) {
-    ipcMain.handle('director:plan', (_e, request: string, brief: ProjectBrief) => this.plan(request, brief))
+    ipcMain.handle('director:plan', (e, request: string, brief: ProjectBrief) => this.plan(request, brief, (text) => { if (!e.sender.isDestroyed()) e.sender.send('director:progress', text) }))
     ipcMain.handle('director:check', () => this.check())
     // Spec S6: recipes, plans kept to run on the next recording, as JSON files the person can see.
     ipcMain.handle('director:recipes', () => this.recipes())
@@ -62,11 +62,38 @@ export class DirectorService {
     return directorSettingsFrom(this.prefs.all())
   }
 
-  async plan(request: string, brief: ProjectBrief): Promise<DirectorReply> {
+  async plan(request: string, brief: ProjectBrief, onProgress?: (text: string) => void): Promise<DirectorReply> {
     const s = this.settings()
     const { system, user } = directorMessages(brief, request)
-    const text = s.provider === 'local' ? await this.askLocal(s, system, user) : await this.askOpenAi(s, system, user)
+    const text = s.provider === 'local' ? await this.askLocal(s, system, user, onProgress) : await this.askOpenAi(s, system, user, onProgress)
     return parsePlan(text)
+  }
+
+  /** Spec S7: reads a streamed body line by line, forwarding the text so far no more than every 80 ms. */
+  private async readStream(r: Response, delta: (line: string) => string | null, onProgress?: (text: string) => void): Promise<string> {
+    const reader = r.body?.getReader()
+    if (!reader) return (await r.text())
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let text = ''
+    let last = 0
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        const piece = delta(line.trim())
+        if (piece) text += piece
+      }
+      const now = Date.now()
+      if (onProgress && now - last > 80) { last = now; onProgress(text) }
+    }
+    const tail = delta(buffer.trim())
+    if (tail) text += tail
+    onProgress?.(text)
+    return text
   }
 
   /** "Ready: llama3.1 at http://…" or what is missing, for the Settings row. */
@@ -90,13 +117,13 @@ export class DirectorService {
     }
   }
 
-  private async askLocal(s: DirectorSettings, system: string, user: string): Promise<string> {
+  private async askLocal(s: DirectorSettings, system: string, user: string, onProgress?: (text: string) => void): Promise<string> {
     let r: Response
     try {
       r = await net.fetch(`${s.localUrl}/api/chat`, {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model: directorModel(s), stream: false, format: 'json', options: { temperature: 0.2 }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+        body: JSON.stringify({ model: directorModel(s), stream: true, format: 'json', options: { temperature: 0.2 }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
         signal: AbortSignal.timeout(120_000)
       })
     } catch {
@@ -104,22 +131,22 @@ export class DirectorService {
     }
     if (r.status === 404) throw new Error(`${directorModel(s)} is not pulled. Run: ollama pull ${directorModel(s)}`)
     if (!r.ok) throw new Error(`The local model answered ${r.status}. ${await r.text().then((t) => t.slice(0, 200)).catch(() => '')}`.trim())
-    const json = (await r.json()) as { message?: { content?: string } }
-    return json.message?.content ?? ''
+    // Ollama streams one JSON object per line, each with a piece of the message.
+    return this.readStream(r, (line) => { if (!line) return null; try { return (JSON.parse(line) as { message?: { content?: string } }).message?.content ?? null } catch { return null } }, onProgress)
   }
 
-  private async askOpenAi(s: DirectorSettings, system: string, user: string): Promise<string> {
+  private async askOpenAi(s: DirectorSettings, system: string, user: string, onProgress?: (text: string) => void): Promise<string> {
     const key = this.secrets.get('openai') ?? new SecretStore(join(app.getPath('userData'), 'secrets.json')).get('openai')
     if (!key) throw new Error(NO_OPENAI_KEY)
     const r = await net.fetch(OPENAI_CHAT_URL, {
       method: 'POST',
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-      body: JSON.stringify({ model: directorModel(s), temperature: 0.2, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+      body: JSON.stringify({ model: directorModel(s), temperature: 0.2, stream: true, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
       signal: AbortSignal.timeout(60_000)
     })
     if (r.status === 401) throw new Error('The OpenAI key was refused. Check it in Settings › Advanced.')
     if (!r.ok) throw new Error(`OpenAI answered ${r.status}. ${await r.text().then((t) => t.slice(0, 200)).catch(() => '')}`.trim())
-    const json = (await r.json()) as { choices?: { message?: { content?: string } }[] }
-    return json.choices?.[0]?.message?.content ?? ''
+    // OpenAI streams server-sent events: "data: {…}" lines with a delta each, then "data: [DONE]".
+    return this.readStream(r, (line) => { if (!line.startsWith('data:')) return null; const data = line.slice(5).trim(); if (!data || data === '[DONE]') return null; try { return (JSON.parse(data) as { choices?: { delta?: { content?: string } }[] }).choices?.[0]?.delta?.content ?? null } catch { return null } }, onProgress)
   }
 }
