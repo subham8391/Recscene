@@ -4402,3 +4402,16 @@ textarea.input,
 .seg.seg--sm button[aria-pressed='true'] {
   color: var(--text);
 }
+
+/* Field focus (2026-12-12): a 2 px ring floating 1 px off the field read as a gap and a second box. A focused
+   field now keeps its own border, turned accent, with a 3 px accent-soft halo hugging it (same in bundle.css). */
+.input:focus,
+.input:focus-visible,
+select.input:focus-visible,
+textarea.input:focus,
+input[type='color']:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
