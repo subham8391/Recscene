@@ -61,9 +61,9 @@ export function ZoomPanel({ project, zooms, zoom, index, screenUrl, onZooms, onC
         </div>
         <p className="note">Follows the clicks in this range. Manual: drag the dot on the preview to choose what to {loupe ? 'place the loupe on' : 'zoom in on'}.</p>
         {!auto && (
-          <div ref={picker} className="target" style={{ aspectRatio: `${project.recording.screen.width} / ${project.recording.screen.height}` }} onMouseDown={place} onMouseMove={place} aria-label="Drag the dot to the part of the frame to zoom into">
-            <video className="target__frame" src={`${screenUrl}#t=${(midMs / 1000).toFixed(2)}`} muted preload="metadata" />
-            <span className="target__dot" style={{ left: `${zoom.manualTargetPoint.x * 100}%`, top: `${zoom.manualTargetPoint.y * 100}%` }} />
+          <div ref={picker} className="aim" style={{ aspectRatio: `${project.recording.screen.width} / ${project.recording.screen.height}` }} onMouseDown={place} onMouseMove={place} aria-label="Drag the dot to the part of the frame to zoom into">
+            <video className="aim__frame" src={`${screenUrl}#t=${(midMs / 1000).toFixed(2)}`} muted preload="metadata" />
+            <span className="aim__dot" style={{ left: `${zoom.manualTargetPoint.x * 100}%`, top: `${zoom.manualTargetPoint.y * 100}%` }} />
           </div>
         )}
       </section>
