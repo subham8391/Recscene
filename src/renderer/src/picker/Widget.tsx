@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { formatClock } from '@core/recordingPicker'
-import { elapsedMs, isPaused, type SessionState } from '@core/recordingSession'
+import { ASK_CANCEL, ASK_RESTART, elapsedMs, isPaused, type SessionState } from '@core/recordingSession'
 
 type Snapshot = (SessionState & { toast: string | null }) | null
 
@@ -9,6 +9,8 @@ export function Widget(): React.JSX.Element {
   const [snap, setSnap] = useState<Snapshot>(null)
   const [now, setNow] = useState(0)
   const [busy, setBusy] = useState<string | null>(null)
+  /** The question the widget is asking inline, instead of a native dialog (dogfood 2026-12-12). */
+  const [ask, setAsk] = useState<'restart' | 'cancel' | null>(null)
 
   useEffect(() => {
     void window.recscene.widget.state().then((s) => {
@@ -31,6 +33,19 @@ export function Widget(): React.JSX.Element {
   const paused = snap ? isPaused(snap.clock) : false
   const clock = snap && now ? formatClock(elapsedMs(snap.clock, now)) : '00:00'
 
+  if (ask) {
+    const confirm = (): void => { const which = ask; setAsk(null); run(which, () => (which === 'cancel' ? window.recscene.widget.cancel() : window.recscene.widget.restart())) }
+    return (
+      <div className={`widget widget--ask${paused ? ' widget--paused' : ''}`} role="alertdialog" aria-label={ask === 'cancel' ? ASK_CANCEL : ASK_RESTART} onKeyDown={(e) => { if (e.key === 'Escape') setAsk(null) }}>
+        <span className="widget__dot" aria-hidden="true" />
+        <span className="widget__clock">{clock}</span>
+        <span className="widget__ask">{ask === 'cancel' ? ASK_CANCEL : ASK_RESTART}</span>
+        <button type="button" className={`widget__askbtn${ask === 'cancel' ? ' widget__askbtn--danger' : ''}`} onClick={confirm}>{ask === 'cancel' ? 'Cancel recording' : 'Restart'}</button>
+        <button type="button" className="widget__askbtn widget__askbtn--keep" autoFocus onClick={() => setAsk(null)}>Keep recording</button>
+      </div>
+    )
+  }
+
   return (
     <div className={`widget${paused ? ' widget--paused' : ''}`} role="group" aria-label="Recording in progress controls">
       <span className="widget__dot" aria-hidden="true" />
@@ -50,10 +65,10 @@ export function Widget(): React.JSX.Element {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M5 21V4h12l-3 4 3 4H5" /></svg>
       </button>
       <span className="widget__sep" aria-hidden="true" />
-      <button type="button" className="widget__btn" aria-label="Restart entire recording" disabled={busy !== null} onClick={() => run('restart', () => window.recscene.widget.restart())}>
+      <button type="button" className="widget__btn" aria-label="Restart entire recording" disabled={busy !== null} onClick={() => setAsk('restart')}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v5h5" /></svg>
       </button>
-      <button type="button" className="widget__btn widget__btn--danger" aria-label="Cancel recording" disabled={busy !== null} onClick={() => run('cancel', () => window.recscene.widget.cancel())}>
+      <button type="button" className="widget__btn widget__btn--danger" aria-label="Cancel recording" disabled={busy !== null} onClick={() => setAsk('cancel')}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
       <button type="button" className="widget__stop" disabled={busy !== null} onClick={() => run('stop', () => window.recscene.widget.stop())}>

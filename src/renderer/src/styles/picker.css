@@ -1111,3 +1111,35 @@ html[data-route='campreview'] body {
 .panel__status {
   line-height: 14px;
 }
+
+/* The widget's inline question (dogfood 2026-12-12): replaces the controls until answered. */
+.widget__ask {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+  white-space: nowrap;
+  margin-right: auto;
+}
+
+.widget__askbtn {
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line2);
+  background: var(--panel2);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.widget__askbtn--danger {
+  color: var(--danger);
+}
+
+.widget__askbtn--keep {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--text-on-accent);
+}

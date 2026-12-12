@@ -64,3 +64,6 @@ export function markersFile(markers: readonly RecordingMarker[]): { version: 1; 
 
 export const CONFIRM_RESTART = 'Are you sure you want to restart the entire recording?'
 export const CONFIRM_CANCEL = 'Are you sure you want to cancel recording?'
+/** The widget asks inline (dogfood 2026-12-12: a native dialog was invisible from another Space), so the questions are short. */
+export const ASK_RESTART = 'Restart from the beginning?'
+export const ASK_CANCEL = 'Cancel this recording?'
