@@ -447,6 +447,21 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     void window.recscene.captions.exportFile(format, content, project.name).then((p) => p && notify('Transcript exported'))
   }
   const notify = (text: string, action?: PlainToast['action']): void => setToast(action ? { text, action } : { text })
+  // Dogfood 2026-12-12: a purpose that promised captions left the person to press Generate. A fresh recording
+  // whose config shows captions starts the local transcript as it opens, when the model is already on this Mac.
+  const autoTranscribed = useRef(false)
+  useEffect(() => {
+    if (autoTranscribed.current || !isFreshRecording(opened.project) || opened.project.transcript || !opened.project.config.showTranscript || !opened.media.mic) return
+    autoTranscribed.current = true
+    const method = opened.project.config.transcriptMethod
+    const model = opened.project.config.whisperModel
+    const timer = window.setTimeout(() => {
+      void (method === 'whisper' ? window.recscene.captions.models().then((m) => m[model] === true) : Promise.resolve(true)).then((ready) => { if (ready) generateTranscript() })
+    }, 600)
+    return () => window.clearTimeout(timer)
+    // generateTranscript closes over the live project; the ref keeps this to one start per opened recording.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [opened])
   const summarise = (text: string): void => setSummary(passSummary(text))
   const clearToast = useCallback(() => setToast(null), [])
   const applyTyping = (group: TypingGroup, speed: number): void => {
