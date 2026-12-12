@@ -297,10 +297,6 @@
   cursor: crosshair;
 }
 
-.tl--scrollbar .tl__lane {
-  overflow-x: scroll;
-}
-
 .tl__ruler {
   position: relative;
   height: 20px;
@@ -2801,7 +2797,8 @@ select.input:focus-visible {
   background-color: var(--panel);
 }
 
-/* Timeline scrollbar (Screen Studio): the thumb is the visible window */
+/* Timeline scrollbar (Screen Studio, spec 62): the thumb is the visible window. It is hidden at rest and
+   shows while the view pans or zooms, or always with "Always show timeline scrollbar". */
 .tl__scroll {
   position: absolute;
   left: 0;
@@ -2810,6 +2807,12 @@ select.input:focus-visible {
   height: 8px;
   z-index: 4;
   cursor: default;
+  animation: tl-scroll-in 160ms ease;
+}
+
+@keyframes tl-scroll-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
 .tl__scroll__thumb {

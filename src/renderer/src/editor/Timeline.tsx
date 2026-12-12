@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'rea
 import { Icon } from './railIcons'
 import { clipOutputMs, outputOffsets, sourceToOutput, trimClip, trimmedMs, type Clip, type TypingGroup } from '@core/editor/clips'
 import { speedLabel } from '@core/editor/playback'
-import { cutTargetFromClasses, panView, rulerTicks, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView, type CutTarget, type TimelineView } from '@core/editor/timelineView'
+import { cutTargetFromClasses, panView, rulerTicks, SCROLLBAR_LINGER_MS, showScrollbar, sliderToZoom, timeAtX, visibleLabel, xAtTime, zoomToSlider, zoomView, type CutTarget, type TimelineView } from '@core/editor/timelineView'
 import { waveformBars } from '@core/editor/waveform'
 import { isAutoType, isLoupe, moveZoom, type ZoomRange } from '@core/editor/zooms'
 import { LAYOUT_NAMES, moveLayout, type CameraLayout } from '@core/editor/cameraLayout'
@@ -209,9 +209,20 @@ export function Timeline(props: Props): React.JSX.Element {
   )
 
   // Spec 58–59: two-finger scroll pans, pinch (ctrl+wheel in Chromium) or ⌘+wheel zooms around the pointer.
+  // Spec 62: the scrollbar under the tracks auto-hides. It shows while the view pans or zooms and fades
+  // a moment later, unless "Always show timeline scrollbar" is on.
+  const [scrollActive, setScrollActive] = useState(false)
+  const scrollTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const wakeScrollbar = (): void => {
+    setScrollActive(true)
+    if (scrollTimer.current) clearTimeout(scrollTimer.current)
+    scrollTimer.current = setTimeout(() => setScrollActive(false), SCROLLBAR_LINGER_MS)
+  }
+  useEffect(() => () => { if (scrollTimer.current) clearTimeout(scrollTimer.current) }, [])
   const onWheel = (e: React.WheelEvent): void => {
     if (e.metaKey || e.ctrlKey) setView(zoomView(view, e.deltaY > 0 ? 1.08 : 0.92, durationMs, timeFromEvent(e)))
     else setView(panView(view, (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) * (view.visibleMs / width), durationMs))
+    wakeScrollbar()
   }
   // The scrollbar under the tracks (Screen Studio): the thumb is the visible window; drag it, or click the track to jump.
   const viewRef = useRef(view)
@@ -221,6 +232,7 @@ export function Timeline(props: Props): React.JSX.Element {
   const onScrollThumbDown = (e: React.MouseEvent): void => {
     e.stopPropagation()
     e.preventDefault()
+    wakeScrollbar()
     const track = e.currentTarget.parentElement?.getBoundingClientRect()
     if (!track) return
     const startX = e.clientX
@@ -232,12 +244,14 @@ export function Timeline(props: Props): React.JSX.Element {
     const up = (): void => {
       window.removeEventListener('mousemove', move)
       window.removeEventListener('mouseup', up)
+      wakeScrollbar()
     }
     window.addEventListener('mousemove', move)
     window.addEventListener('mouseup', up)
   }
   const onScrollTrackDown = (e: React.MouseEvent): void => {
     e.stopPropagation()
+    wakeScrollbar()
     const r = e.currentTarget.getBoundingClientRect()
     const target = ((e.clientX - r.left) / r.width) * durationMs - view.visibleMs / 2
     setView(panView(view, target - view.startMs, durationMs))
@@ -391,7 +405,7 @@ export function Timeline(props: Props): React.JSX.Element {
   )
 
   return (
-    <section aria-label="Timeline" className={`tl${alwaysShowScrollbar ? ' tl--scrollbar' : ''}`}>
+    <section aria-label="Timeline" className="tl">
       <div className="tl__bar">
         <div className="seg seg--sm tl__mode" role="group" aria-label="Timeline view">
           <button type="button" aria-pressed={mode === 'story'} title="Story: one card per scene · T" onClick={() => onMode('story')}>Story</button>
@@ -554,7 +568,7 @@ export function Timeline(props: Props): React.JSX.Element {
             </div>
           )}
           <div className="tl__playhead" style={{ left: pct(timeMs) }} aria-hidden="true" />
-          {view.visibleMs < durationMs - 1 && (
+          {showScrollbar(view, durationMs, scrollActive, alwaysShowScrollbar) && (
             <div className="tl__scroll" role="scrollbar" aria-label="Timeline scroll" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((view.startMs / Math.max(1, durationMs - view.visibleMs)) * 100)} onMouseDown={onScrollTrackDown} onClick={(e) => e.stopPropagation()}>
               <div className="tl__scroll__thumb" style={{ left: `${(view.startMs / durationMs) * 100}%`, width: `${(view.visibleMs / durationMs) * 100}%` }} onMouseDown={onScrollThumbDown} />
             </div>
