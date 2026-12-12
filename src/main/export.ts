@@ -68,7 +68,13 @@ export class ExportService {
     const ext = formatExtension(args.settings.format)
     const name = substitutePlaceholders(args.projectName, args.size, args.settings.fps)
     let destination: string
-    if (args.target === 'file') {
+    const devDir = app.isPackaged ? undefined : process.env['RECSCENE_EXPORT_DIR']
+    if (args.target === 'file' && devDir) {
+      // Development only: scripted runs (the design audit, a dogfood from a terminal) save here without the dialog.
+      await mkdir(devDir, { recursive: true })
+      destination = join(devDir, `${name}.${ext}`)
+      for (let n = 2; existsSync(destination); n += 1) destination = join(devDir, `${name} ${n}.${ext}`)
+    } else if (args.target === 'file') {
       const result = await dialog.showSaveDialog({ title: 'Export video', defaultPath: join(app.getPath('home'), 'Movies', 'Recscene', `${name}.${ext}`), filters: [{ name: ext.toUpperCase(), extensions: [ext] }] })
       if (result.canceled || !result.filePath) return null
       destination = result.filePath.endsWith(`.${ext}`) ? result.filePath : `${result.filePath}.${ext}`
