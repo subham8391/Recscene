@@ -92,14 +92,36 @@ export interface ExportEstimate {
   seconds: number
 }
 
-export function estimateExport(settings: ExportSettings, durationMs: number, ratio: number, renderFps = 20): ExportEstimate {
+/**
+ * Share of the rate-controlled target a screen recording actually uses. The encoder spends its budget on
+ * change, and a screen is mostly still: the first real walkthrough (dogfood 2026-12-12) came out at 19 % of
+ * the H.264 target. Every finished export teaches the app its own figure (learnedSizeFactor).
+ */
+export const DEFAULT_SIZE_FACTOR = 0.4
+export const SIZE_FACTOR_RANGE: [number, number] = [0.1, 1.2]
+
+/** The bytes a rate-controlled export would take at its target bitrate; null for formats without one. */
+export function targetBytes(settings: Pick<ExportSettings, 'format' | 'quality' | 'fps'>, size: { width: number; height: number }, durationMs: number): number | null {
+  if (settings.format === 'webm') return Math.round((vp9Bitrate(settings.quality, size.width, size.height, settings.fps) / 8) * (durationMs / 1000))
+  if (settings.format === 'mp4') return Math.round((videoBitrate(settings.quality, size.width, size.height, settings.fps) / 8) * (durationMs / 1000))
+  return null
+}
+
+/** The next size factor after an export: the measurement alone the first time, then halfway to it, within the range. */
+export function learnedSizeFactor(previous: number | null, actualBytes: number, target: number): number {
+  if (!(target > 0) || !(actualBytes > 0)) return previous ?? DEFAULT_SIZE_FACTOR
+  const measured = actualBytes / target
+  const next = previous === null ? measured : (previous + measured) / 2
+  return Math.min(SIZE_FACTOR_RANGE[1], Math.max(SIZE_FACTOR_RANGE[0], Math.round(next * 1000) / 1000))
+}
+
+export function estimateExport(settings: ExportSettings, durationMs: number, ratio: number, renderFps = 20, sizeFactor = DEFAULT_SIZE_FACTOR): ExportEstimate {
   const size = outputSizeFor(settings, ratio)
   const frames = Math.max(1, Math.ceil((durationMs / 1000) * settings.fps))
   const bytes =
     settings.format === 'gif' ? frames * size.width * size.height * 0.12
     : settings.format === 'prores' ? ((PRORES_BITS_PER_PIXEL_FRAME * size.width * size.height * settings.fps) / 8) * (durationMs / 1000)
-    : settings.format === 'webm' ? (vp9Bitrate(settings.quality, size.width, size.height, settings.fps) / 8) * (durationMs / 1000)
-    : (videoBitrate(settings.quality, size.width, size.height, settings.fps) / 8) * (durationMs / 1000)
+    : (targetBytes(settings, size, durationMs) ?? 0) * sizeFactor
   return { frames, bytes: Math.round(bytes), seconds: Math.ceil(frames / renderFps) }
 }
 

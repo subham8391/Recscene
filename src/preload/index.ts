@@ -193,7 +193,7 @@ const api = {
   },
   onEditorAction: (listener: (id: string) => void): (() => void) => on('editor:action', listener),
   export: {
-    settings: (): Promise<{ last: unknown; defaults: unknown }> => ipcRenderer.invoke('export:settings') as Promise<{ last: unknown; defaults: unknown }>,
+    settings: (): Promise<{ last: unknown; defaults: unknown; sizeFactor: number | null }> => ipcRenderer.invoke('export:settings') as Promise<{ last: unknown; defaults: unknown; sizeFactor: number | null }>,
     saveSettings: (settings: ExportSettings, asDefault: boolean): Promise<void> => ipcRenderer.invoke('export:saveSettings', settings, asDefault) as Promise<void>,
     begin: (args: { target: ExportTarget; projectName: string; settings: ExportSettings; size: { width: number; height: number } }): Promise<{ id: string; target: ExportTarget; destination: string; settings: ExportSettings } | null> =>
       ipcRenderer.invoke('export:begin', args) as Promise<{ id: string; target: ExportTarget; destination: string; settings: ExportSettings } | null>,

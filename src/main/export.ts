@@ -1,11 +1,11 @@
 import { execFile } from 'node:child_process'
 import { constants as fsConstants } from 'node:fs'
-import { mkdir, open, rename, rm, writeFile, type FileHandle } from 'node:fs/promises'
+import { mkdir, open, rename, rm, stat, writeFile, type FileHandle } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { basename, join } from 'node:path'
 import { existsSync } from 'node:fs'
 import { app, BrowserWindow, clipboard, ClipboardItem, dialog, ipcMain, shell } from 'electron'
-import { formatExtension, substitutePlaceholders, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
+import { formatExtension, learnedSizeFactor, substitutePlaceholders, targetBytes, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
 import type { HelperEvent } from '@core/captureProtocol'
 
 const execFileAsync = promisify(execFile)
@@ -28,7 +28,7 @@ export interface ExportJob {
  * asked, as the defaults for quick export.
  */
 export class ExportService {
-  private jobs = new Map<string, { job: ExportJob; video: FileHandle; videoPath: string; audioPath: string | null; dir: string; encoding: Encoding | null }>()
+  private jobs = new Map<string, { job: ExportJob; video: FileHandle; videoPath: string; audioPath: string | null; dir: string; encoding: Encoding | null; size?: { width: number; height: number; fps: number } }>()
 
   constructor(
     private readonly prefs: Preferences,
@@ -37,7 +37,7 @@ export class ExportService {
     /** Spec 256: told when an export completes (format, length, target). */
     private readonly onFinished: (settings: ExportSettings, durationMs: number | null, target: ExportTarget) => void = () => undefined
   ) {
-    ipcMain.handle('export:settings', () => ({ last: this.prefs.get('exportSettings') ?? null, defaults: this.prefs.get('defaultExportSettings') ?? null }))
+    ipcMain.handle('export:settings', () => ({ last: this.prefs.get('exportSettings') ?? null, defaults: this.prefs.get('defaultExportSettings') ?? null, sizeFactor: typeof this.prefs.get('exportSizeFactor') === 'number' ? (this.prefs.get('exportSizeFactor') as number) : null }))
     ipcMain.handle('export:saveSettings', (_e, settings: ExportSettings, asDefault: boolean) => this.prefs.set(asDefault ? { exportSettings: settings, defaultExportSettings: settings } : { exportSettings: settings }))
     ipcMain.handle('export:begin', (_e, args: { target: ExportTarget; projectName: string; settings: ExportSettings; size: { width: number; height: number } }) => this.begin(args))
     ipcMain.handle('export:chunk', (_e, id: string, chunk: ArrayBuffer, position: number) => this.chunk(id, chunk, position))
@@ -118,6 +118,7 @@ export class ExportService {
   private async encodeStart(id: string, size: { width: number; height: number; fps: number }): Promise<void> {
     const j = this.jobs.get(id)
     if (!j) throw new Error('Export was cancelled')
+    j.size = size
     await j.video.close()
     await rm(j.videoPath, { force: true })
     const fifo = join(j.dir, 'frames.fifo')
@@ -163,6 +164,20 @@ export class ExportService {
   }
 
   /** Joins audio (MP4 and ProRes), moves the file into place and, for the clipboard target, puts it on the pasteboard. */
+  /** Every finished rate-controlled export teaches the size estimate how much of its target a screen uses (dogfood 2026-12-12). */
+  private async learnSize(settings: ExportSettings, size: { width: number; height: number } | undefined, path: string, durationMs: number | null): Promise<void> {
+    if (!size || durationMs === null) return
+    const target = targetBytes(settings, size, durationMs)
+    if (target === null) return
+    try {
+      const bytes = (await stat(path)).size
+      const previous = this.prefs.get('exportSizeFactor')
+      this.prefs.set({ exportSizeFactor: learnedSizeFactor(typeof previous === 'number' ? previous : null, bytes, target) })
+    } catch {
+      /* the estimate just stays where it was */
+    }
+  }
+
   private async finish(id: string): Promise<{ path: string; durationMs: number | null }> {
     const j = this.jobs.get(id)
     if (!j) throw new Error('Export was cancelled')
@@ -178,6 +193,7 @@ export class ExportService {
     await rm(j.dir, { recursive: true, force: true })
     this.jobs.delete(id)
     this.onFinished(j.job.settings, durationMs, j.job.target)
+    await this.learnSize(j.job.settings, j.size, j.job.destination, durationMs)
     if (j.job.target === 'clipboard') {
       try {
         await clipboard.write([new ClipboardItem({ 'public.file-url': `file://${j.job.destination}`, 'text/plain': j.job.destination })])

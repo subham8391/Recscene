@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { defaultExportSettings, estimateExport, exportSettingsFrom, formatBytes, formatExtension, formatSeconds, measuredRenderFps, outputSize, outputSizeFor, remainingSeconds, substitutePlaceholders, videoBitrate, vp9Bitrate } from './exportSettings'
+import { DEFAULT_SIZE_FACTOR, defaultExportSettings, estimateExport, learnedSizeFactor, targetBytes, exportSettingsFrom, formatBytes, formatExtension, formatSeconds, measuredRenderFps, outputSize, outputSizeFor, remainingSeconds, substitutePlaceholders, videoBitrate, vp9Bitrate } from './exportSettings'
 
 describe('export settings', () => {
   it('parses with defaults', () => {
@@ -19,9 +19,17 @@ describe('export settings', () => {
     expect(videoBitrate('high', 1920, 1080, 30)).toBe(18_000_000)
     expect(videoBitrate('web', 3840, 2160, 60)).toBe(24_000_000)
     expect(videoBitrate('medium', 320, 180, 24)).toBe(Math.round(9_000_000 * 0.15 * 0.9))
-    const e = estimateExport(defaultExportSettings, 10_000, 16 / 9, 25)
+    const e = estimateExport(defaultExportSettings, 10_000, 16 / 9, 25, 1)
     expect(e.frames).toBe(300)
     expect(e.bytes).toBe(22_500_000)
+    // Dogfood 2026-12-12: a screen is mostly still, so the estimate is a share of the target until the app has measured its own.
+    expect(estimateExport(defaultExportSettings, 10_000, 16 / 9, 25).bytes).toBe(Math.round(22_500_000 * DEFAULT_SIZE_FACTOR))
+    expect(targetBytes(defaultExportSettings, { width: 1920, height: 1080 }, 10_000)).toBe(22_500_000)
+    expect(targetBytes({ ...defaultExportSettings, format: 'gif' }, { width: 1920, height: 1080 }, 10_000)).toBeNull()
+    expect(learnedSizeFactor(null, 32e6, 169e6)).toBeCloseTo(0.189, 3)
+    expect(learnedSizeFactor(0.4, 32e6, 169e6)).toBeCloseTo(0.295, 3)
+    expect(learnedSizeFactor(0.4, 0, 169e6)).toBe(0.4)
+    expect(learnedSizeFactor(null, 500e6, 100e6)).toBe(1.2)
     expect(e.seconds).toBe(12)
     expect(estimateExport({ ...defaultExportSettings, format: 'gif', height: 480 }, 1000, 16 / 9).bytes).toBeGreaterThan(0)
   })
@@ -61,7 +69,7 @@ describe('WebM', () => {
     expect(vp9Bitrate('medium', 1920, 1080, 30)).toBe(8e6)
     expect(vp9Bitrate('high', 3840, 2160, 60)).toBe(16e6 * 4 * 2)
     const s = { ...defaultExportSettings, format: 'webm' as const, quality: 'medium' as const, height: 1080 as const, fps: 30 as const }
-    expect(estimateExport(s, 10_000, 16 / 9, 30).bytes).toBe(10e6)
+    expect(estimateExport(s, 10_000, 16 / 9, 30, 1).bytes).toBe(10e6)
   })
 })
 

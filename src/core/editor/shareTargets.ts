@@ -53,6 +53,6 @@ export function shareSummary(s: ExportSettings): string {
 }
 
 /** "~48 MB" for a row, from the bitrate tables, before the wait. */
-export function shareEstimate(target: ShareTarget, current: ExportSettings, durationMs: number, ratio: number): string {
-  return `~${formatBytes(estimateExport(target.settings ?? current, durationMs, ratio).bytes)}`
+export function shareEstimate(target: ShareTarget, current: ExportSettings, durationMs: number, ratio: number, sizeFactor?: number): string {
+  return `~${formatBytes(estimateExport(target.settings ?? current, durationMs, ratio, undefined, sizeFactor).bytes)}`
 }
