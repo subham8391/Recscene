@@ -1,5 +1,4 @@
-import { BrowserWindow, dialog, ipcMain, screen } from 'electron'
-import { CONFIRM_CANCEL, CONFIRM_RESTART } from '@core/recordingSession'
+import { BrowserWindow, ipcMain, screen } from 'electron'
 import type { RecordingService, SessionSnapshot } from './recording'
 import { createOverlayWindow } from './windows'
 
@@ -24,8 +23,9 @@ export class Widget {
     ipcMain.handle('widget:resume', () => recording.resume())
     ipcMain.handle('widget:marker', () => recording.addMarker())
     ipcMain.handle('widget:flag', () => recording.addFlag())
-    ipcMain.handle('widget:restart', () => this.confirmThen(CONFIRM_RESTART, 'Restart', () => recording.restart().then(() => undefined)))
-    ipcMain.handle('widget:cancel', () => this.confirmThen(CONFIRM_CANCEL, 'Cancel recording', () => recording.cancel()))
+    // The widget asks first, inline (dogfood 2026-12-12: an app-modal dialog could not be seen from another Space and the call waited on it).
+    ipcMain.handle('widget:restart', () => recording.restart().then(() => true))
+    ipcMain.handle('widget:cancel', () => recording.cancel().then(() => true))
     recording.on('session', (snapshot: SessionSnapshot | null) => this.window?.webContents.send('widget:update', snapshot))
   }
 
@@ -46,10 +46,4 @@ export class Widget {
     this.window = null
   }
 
-  private async confirmThen(message: string, confirmLabel: string, action: () => Promise<void>): Promise<boolean> {
-    const choice = await dialog.showMessageBox({ type: 'warning', message, buttons: [confirmLabel, 'Keep recording'], defaultId: 1, cancelId: 1 })
-    if (choice.response !== 0) return false
-    await action()
-    return true
-  }
 }
