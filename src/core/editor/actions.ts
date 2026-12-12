@@ -91,6 +91,7 @@ export const ACTIONS: readonly ActionDef[] = [
   { id: 'editTranscript', label: 'Edit transcript', group: 'Captions' },
   { id: 'exportTranscript', label: 'Export transcript', group: 'Captions' },
   { id: 'removeFillerWords', label: 'Remove filler words', group: 'Captions' },
+  { id: 'autoHighlight', label: 'Highlight: cut to the best beats…', group: 'Slice' },
   { id: 'tightenPauses', label: 'Tighten pauses', group: 'Captions' },
   { id: 'track:captions', label: 'Toggle Captions track', group: 'View', shortcut: '5' },
   { id: 'presets', label: 'Presets…', group: 'Presets' },

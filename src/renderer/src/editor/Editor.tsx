@@ -90,10 +90,14 @@ import { CropTool } from './CropTool'
 import { Stage, type StageHandle } from './Stage'
 import { Timeline, type TrackId, type TrackVisibility } from './Timeline'
 import { Disclosure } from './Disclosure'
+import { outputRatio } from '@core/editor/aspect'
 import { sceneCards, TIMELINE_MODE_KEY, timelineModeFrom, type SceneCard, type TimelineMode } from '@core/editor/story'
 import { isFreshRecording, openingSummary, passSummary, withoutAutomaticChanges, type Summary } from '@core/editor/summary'
 import { applyPlan, describeStep, directorPromise, directorSettingsFrom, planSummaryText, projectBrief, type DirectorScope, type DirectorSettings, type PlanStep } from '@core/editor/director'
 import { shareTarget } from '@core/editor/shareTargets'
+import { applyCheckFix, runChecks, type CheckContext } from '@core/editor/checks'
+import type { ShareTargetId } from '@core/editor/shareTargets'
+import type { ExportSettings } from '@core/editor/exportSettings'
 import { Toasts, type PlainToast } from './Toast'
 import { ZoomPanel } from './ZoomPanel'
 import { useEditorPrefs } from './useEditorPrefs'
@@ -570,6 +574,21 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     fillers: (c: readonly Clip[]): Clip[] => (project.transcript ? cutRanges(c, fillerRangesAt(project.transcript.words, c, project.config.fillerLevel)) : [...c]),
     pauses: (c: readonly Clip[]): Clip[] => (project.transcript ? [...longPauses(project.transcript.words, c)].sort((a, b) => b.startMs - a.startMs).reduce((acc, p) => tightenPause(acc, p), [...c]) : [...c])
   }
+  // Spec S1: everything the export checks look at, from the state the editor already holds.
+  const checkContext = (target: ShareTargetId, settings: Pick<ExportSettings, 'format'>): CheckContext => ({
+    clips,
+    sourceDurationMs,
+    speech: speech && speech.url === micUrlForSpeech ? speech.ranges : null,
+    typing,
+    typingSpeed: prefs.typingPreferredSpeed,
+    cursor: opened.cursor,
+    target,
+    settings,
+    ratio: outputRatio(project.config.defaultOutputAspectRatio, project.config.recordingCrop ? { width: project.recording.screen.width * project.config.recordingCrop.width, height: project.recording.screen.height * project.config.recordingCrop.height } : project.recording.screen, project.config.backgroundPaddingRatio),
+    matteState,
+    cutoutInUse,
+    generating
+  })
   const askDirector = (request: string): ReturnType<typeof window.recscene.director.plan> => window.recscene.director.plan(request, projectBrief(project, sourceDurationMs, sourceMs, directorScope))
   const applyDirector = (steps: PlanStep[], thenEdit: boolean): void => {
     setPreviewProject(null)
@@ -621,6 +640,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         case 'toggleSidebar': return setLayout((l) => toggleSidebar(l))
         case 'toggleTimeline': return setLayout((l) => toggleTimeline(l))
         case 'toggleStoryTracks': return setTimelineMode(timelineMode === 'story' ? 'tracks' : 'story')
+        case 'autoHighlight': return void (setPanel('enhance'), setSelectedClipId(null), setSelectedZoomId(null), setSelectedLayoutId(null), setSelectedMaskId(null))
         case 'togglePreviewMode': return setLayout((l) => togglePreview(l))
         case 'toggleWaveform': return setPrefs({ hideAudioWaveform: !prefs.hideAudioWaveform })
         case 'toggleSmoothWaveform': return setPrefs({ enableSmoothWaveform: !prefs.enableSmoothWaveform })
@@ -1495,6 +1515,12 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           aspect={aspect}
           counts={{ zooms: zooms.length, masks: masks.length, layouts: layouts.length }}
           thumbnail={() => stage.current?.frameAsPng(270) ?? Promise.reject(new Error('No frame'))}
+          checksFor={(target, settings) => runChecks(project, checkContext(target, settings))}
+          onFixCheck={(check) => {
+            if (check.fix?.action) { setExporting(false); run(check.fix.action); return }
+            const next = applyCheckFix(check, project, checkContext('custom', { format: 'mp4' }))
+            if (next) { edit(next); notify('Fixed: ' + check.text.split(' · ')[0]) }
+          }}
           onClose={() => setExporting(false)}
           onNotice={notify}
         />
