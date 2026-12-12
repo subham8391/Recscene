@@ -1067,6 +1067,8 @@ details summary {
   border-radius: 8px;
   background-size: cover;
   background-position: center;
+  background-origin: border-box; /* the image or gradient spans the border strip too; otherwise it repeats there as a fringe */
+  background-clip: border-box;
   padding: 0;
   overflow: hidden;
 }
