@@ -1113,13 +1113,44 @@ details summary {
   font-size: 12px;
 }
 
+/* Colour chip: the same 30 px control as .input, with the colour filling it edge to edge */
 input[type='color'] {
+  flex: none;
   width: 44px;
-  height: 28px;
+  height: 30px;
   padding: 0;
   border: 1px solid var(--line2);
-  border-radius: 6px;
-  background: transparent;
+  border-radius: 8px;
+  background: var(--panel2);
+  cursor: pointer;
+  overflow: hidden;
+}
+
+input[type='color']::-webkit-color-swatch-wrapper {
+  padding: 3px;
+}
+
+input[type='color']::-webkit-color-swatch {
+  border: 0;
+  border-radius: 5px;
+}
+
+input[type='color']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* Hex field and colour chip on one row (Look › Colour) */
+.colorrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.colorrow .input {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--font-mono);
 }
 
 /* Export dialog (specs 233–248) */
