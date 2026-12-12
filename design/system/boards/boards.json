@@ -34,6 +34,36 @@
       "file": "SettingsAdvanced.html",
       "title": "Settings \u00b7 Advanced",
       "state": "settings-Advanced"
+    },
+    {
+      "file": "ShareChecks.html",
+      "title": "Share \u00b7 checks before export",
+      "state": "export (S1)"
+    },
+    {
+      "file": "Highlight.html",
+      "title": "Enhance \u00b7 Highlight",
+      "state": "panel-Enhance after the cut (S2)"
+    },
+    {
+      "file": "PosterFrame.html",
+      "title": "Projects \u00b7 poster frames",
+      "state": "home-recent (S3)"
+    },
+    {
+      "file": "ShareCards.html",
+      "title": "Share \u00b7 hero and card targets",
+      "state": "export (S4)"
+    },
+    {
+      "file": "CaptionBudget.html",
+      "title": "Captions \u00b7 word budget",
+      "state": "panel-Captions at 9:16 (S5)"
+    },
+    {
+      "file": "DirectorRecipes.html",
+      "title": "Director \u00b7 recipes",
+      "state": "command-menu with recipes (S6)"
     }
   ],
   "light": "append ?light to a board\u2019s URL"

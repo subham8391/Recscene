@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share · checks before export</title>
+<link rel="stylesheet" href="../../../src/renderer/src/styles/tokens.css">
+<link rel="stylesheet" href="../bundle.css">
+<link rel="stylesheet" href="../board.css">
+<script>if (location.search.includes('light')) document.documentElement.dataset.theme = 'light'</script>
+</head>
+<body class="rs">
+<div class="board">
+<header class="rs-titlebar">
+  <span class="rs-name">Story Demo</span><span class="rs-quiet">· saved just now</span>
+  <span class="rs-spacer"></span>
+  <div class="rs-seg rs-seg--verbs" role="group" aria-label="Mode"><button aria-pressed="false">Record</button><button aria-pressed="true">Make</button><button aria-pressed="false">Share</button></div>
+  <span class="rs-spacer"></span>
+  <button class="rs-btn rs-btn--ghost">Director <span class="rs-kbd">⌘K</span></button>
+  <button class="rs-btn rs-btn--primary">Export <span class="rs-kbd">⌘E</span></button>
+</header>
+<nav class="rs-rail" aria-label="Editor panels"><button aria-pressed="true"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15l5-5 4 4 3-3 6 6"/></svg>Look</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16 16l5 5M11 8v6M8 11h6"/></svg>Zooms</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>Cursor</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-2v8l-5-2z"/></svg>Camera</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 12h2M8 8v8M12 5v14M16 9v6M20 11v2"/></svg>Audio</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M7 14h6M15 14h2M7 10h2M11 10h6"/></svg>Captions</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 5h12v10H4zM8 9h12v10H8z"/></svg>Overlays</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>Enhance</button><button aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="6" y="4" width="12" height="16"/><path d="M6 9h12M6 14h12"/></svg>Clips</button></nav>
+<main class="stage">
+  <div class="stage-tools">
+    <button class="rs-btn rs-btn--ghost">Auto (16:9) <span class="rs-quiet">▾</span></button>
+    <button class="rs-btn rs-btn--ghost">Crop <span class="rs-kbd">C</span></button>
+    <button class="rs-btn rs-btn--ghost">Presets</button>
+  </div>
+  <div class="stage-canvas"><div class="frame"><i></i></div><div class="stage-badge"><i class="rs-dot" style="background:var(--text-tertiary)"></i>Gradient · padding 25% · corners 19 px</div></div>
+  
+  <div class="transport">
+    <span class="time">00:00.00</span><span class="total">/ 00:23.86</span>
+    <span class="spacer"></span>
+    <span>⏮</span><span class="play">▶</span><span>⏭</span>
+    <span class="spacer"></span>
+    <span class="rs-quiet">J K L transport · ⌘K command menu · ⌘/ shortcuts</span>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">1×</button>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">⟳</button>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">2160p</button>
+    <button class="rs-btn rs-btn--ghost rs-btn--sm">⌘K</button>
+  </div>
+</main>
+<aside class="inspector" aria-label="Inspector">
+  <div class="rs-inspector-head"><i class="rs-dot" style="background:linear-gradient(135deg,#5a3a8a,#c9608a)"></i><h2>Look</h2></div>
+  <div class="rs-section">
+    <div class="rs-seg" role="group" aria-label="Background"><button aria-pressed="false">Wallpaper</button><button aria-pressed="true">Gradient</button><button aria-pressed="false">Colour</button><button aria-pressed="false">Image</button></div>
+    <div class="rs-cards" style="grid-template-columns:repeat(5,1fr)">
+      <button class="rs-card" aria-pressed="true" style="padding:0;height:44px;background:linear-gradient(135deg,#1b1a63,#cfe8f7)"></button>
+      <button class="rs-card" aria-pressed="false" style="padding:0;height:44px;background:linear-gradient(135deg,#1f1d3a,#4a3a7a)"></button>
+      <button class="rs-card" aria-pressed="false" style="padding:0;height:44px;background:linear-gradient(135deg,#7a5a2a,#e8c070)"></button>
+      <button class="rs-card" aria-pressed="false" style="padding:0;height:44px;background:linear-gradient(135deg,#1f4a4a,#5aa0a0)"></button>
+      <button class="rs-card" aria-pressed="false" style="padding:0;height:44px;background:linear-gradient(135deg,#1f2a6a,#4a7ad0)"></button>
+    </div>
+  </div>
+  <div class="rs-section">
+    <div class="rs-slider"><div class="rs-hd"><span class="rs-muted" style="font-weight:600;font-size:12px">Padding</span><span>25%</span></div><input type="range" min="0" max="25" value="25" style="--pct:100%" aria-label="Padding"></div>
+    <div class="rs-slider"><div class="rs-hd"><span class="rs-muted" style="font-weight:600;font-size:12px">Rounded corners</span><span>19 px</span></div><input type="range" min="0" max="60" value="19" style="--pct:32%" aria-label="Rounded corners"></div>
+  </div>
+  <div class="rs-section">
+    <label class="rs-toggle"><span><b>Shadow</b><small>A soft shadow under the recording.</small></span><button class="rs-switch" role="switch" aria-checked="true" aria-label="Shadow"></button></label>
+    <button class="rs-disclose" aria-expanded="false">Inset and device mockup</button>
+  </div>
+</aside>
+<section class="timeline" aria-label="Timeline">
+  <div class="tl-bar">
+    <div class="rs-seg rs-seg--sm" role="group" aria-label="Timeline view"><button aria-pressed="true">Story</button><button aria-pressed="false">Tracks</button></div>
+    <span>Click a scene to inspect it · double-click for its tracks · <span class="rs-kbd">T</span></span>
+  </div>
+  <div class="rs-scenes" role="listbox" aria-label="Scenes">
+    <button class="rs-scene" aria-pressed="false"><div class="rs-frame"><i></i><em>00:00 · 6.4 s</em></div><div class="rs-meta"><b>Welcome to Recscene.</b><div class="rs-badges"><span style="background:var(--track-zoom)">2 zooms</span><span style="background:var(--track-caption)">2 captions</span></div></div></button>
+    <button class="rs-scene" aria-pressed="false" style="opacity:.55"><div class="rs-frame"><i></i><em>00:06 · cut 0.8 s</em></div><div class="rs-meta"><b class="rs-quiet">Removed</b><div class="rs-badges"><span style="background:var(--border-strong);color:var(--text)">Restore</span></div></div></button>
+    <button class="rs-scene" aria-pressed="true"><div class="rs-frame"><i style="inset:6px 30px"></i><em>00:06 · 4.4 s</em></div><div class="rs-meta"><b>Every zoom follows the cursor on its own.</b><div class="rs-badges"><span style="background:var(--track-zoom)">Loupe</span><span style="background:var(--track-caption)">Caption</span><span style="background:var(--track-clip)">1.5×</span></div></div></button>
+    <button class="rs-scene" aria-pressed="false"><div class="rs-frame"><i></i><em>00:10 · 7.7 s</em></div><div class="rs-meta"><b>Sensitive data stays blurred in the export.</b><div class="rs-badges"><span style="background:var(--track-mask)">Blur</span><span style="background:var(--track-caption)">Caption</span></div></div></button>
+    <button class="rs-scene" aria-pressed="false"><div class="rs-frame"><i></i><em>00:18 · 2.4 s</em></div><div class="rs-meta"><b class="rs-quiet">Scene 4</b><div class="rs-badges"></div></div></button>
+  </div>
+</section>
+<div class="sheet">
+  <div class="dialog" role="dialog" aria-label="Export">
+    <aside class="dialog-side">
+      <div class="thumb"></div>
+      <div><b>Story Demo</b><br><span class="rs-quiet">Duration 00:21 · Auto (16:9) · 3 zooms, 1 mask</span></div>
+      <dl class="kv"><dt>Output</dt><dd>MP4 · 720p · 30 fps · Web</dd><dt>Estimate</dt><dd>~9.1 MB · about 24 s</dd><dt>Saves to</dt><dd>~/Movies/Recscene</dd></dl>
+      <span style="flex:1"></span>
+      <p class="rs-help" style="margin:0">Quality does not change export time. 4K takes about 4× as long as HD. Only one export runs at a time.</p>
+    </aside>
+    <div class="dialog-main">
+      <div class="dialog-head"><h2>Export</h2><span style="flex:1"></span><button class="rs-btn rs-btn--ghost rs-btn--sm">Use as default settings</button><button class="toast-close" aria-label="Close">×</button></div>
+      <section>
+        <h3>Where is it going?</h3>
+        <div class="rs-targets">
+          <button class="rs-target" aria-pressed="false"><span class="rs-ico">YT</span><span><b>YouTube</b><small>MP4 · 1080p 60 · high quality</small></span><span class="rs-quiet rs-mono" style="font-size:11px">~48.2 MB</span></button>
+          <button class="rs-target" aria-pressed="false"><span class="rs-ico">X</span><span><b>X and LinkedIn</b><small>MP4 · 1080p 30 · medium, uploads fast</small></span><span class="rs-quiet rs-mono" style="font-size:11px">~22.6 MB</span></button>
+          <button class="rs-target" aria-pressed="true"><span class="rs-ico">Sl</span><span><b>Slack or email</b><small>MP4 · 720p 30 · small enough to attach</small></span><span class="rs-quiet rs-mono" style="font-size:11px">~9.1 MB</span></button>
+          <button class="rs-target" aria-pressed="false"><span class="rs-ico">GIF</span><span><b>Docs and GitHub</b><small>GIF · 720p 24 · plays once</small></span><span class="rs-quiet rs-mono" style="font-size:11px">~18.4 MB</span></button>
+          <button class="rs-target" aria-pressed="false"><span class="rs-ico">Pro</span><span><b>Keep editing elsewhere</b><small>ProRes 422 HQ · 1080p 60 · for Final Cut or Resolve</small></span><span class="rs-quiet rs-mono" style="font-size:11px">~1.21 GB</span></button>
+          <button class="rs-target" aria-pressed="false"><span class="rs-ico">VP9</span><span><b>Web</b><small>WebM · 1080p 30 · for your own site</small></span><span class="rs-quiet rs-mono" style="font-size:11px">~41.0 MB</span></button>
+          <button class="rs-target" aria-pressed="false"><span class="rs-ico">…</span><span><b>Custom</b><small>Your own format, size, frame rate and quality</small></span><span class="rs-quiet rs-mono" style="font-size:11px">~9.1 MB</span></button>
+        </div>
+      </section>
+<section>
+        <h3>Before you export <span class="rs-quiet" style="font-weight:400">· 3 to look at</span></h3>
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <div style="display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:28px"><i class="rs-dot" style="background:var(--record)"></i><span>Zoom 2 crosses the cut at 00:17 · the camera would jump mid-move</span><button class="rs-btn rs-btn--ghost rs-btn--sm">Fix</button></div>
+          <div style="display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:28px"><i class="rs-dot" style="background:var(--warning)"></i><span>2.4 s of silence before the first word</span><button class="rs-btn rs-btn--ghost rs-btn--sm">Trim</button></div>
+          <div style="display:grid;grid-template-columns:14px minmax(0,1fr) auto;align-items:center;gap:10px;min-height:28px"><i class="rs-dot" style="background:var(--warning)"></i><span>4:15 is longer than X and LinkedIn allow (2:20)</span><button class="rs-btn rs-btn--ghost rs-btn--sm">Highlight…</button></div>
+          <button class="rs-disclose" aria-expanded="false">Show 6 passed</button>
+        </div>
+      </section>
+      <div class="grid2">
+        <section><h3>Resolution</h3><div class="rs-seg" role="group"><button aria-pressed="false">480p</button><button aria-pressed="true">720p</button><button aria-pressed="false">1080p</button><button aria-pressed="false">1440p</button><button aria-pressed="false">4K</button></div></section>
+        <section><h3>Frame rate</h3><div class="rs-seg" role="group"><button aria-pressed="false">24</button><button aria-pressed="true">30</button><button aria-pressed="false">60</button></div></section>
+      </div>
+      <section class="rs-row"><button class="rs-btn rs-btn--primary">Export to file</button><button class="rs-btn rs-btn--ghost">Copy to clipboard</button><button class="rs-btn rs-btn--ghost" disabled>Shareable link</button></section>
+    </div>
+  </div>
+</div>
+</div>
+</body>
+</html>
