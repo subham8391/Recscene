@@ -2054,6 +2054,7 @@ input[type='color']:focus-visible {
   max-height: 86vh;
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr); /* bound the row by max-height so the columns scroll instead of growing past it */
   gap: 0;
   padding: 0;
   border-radius: 16px;
@@ -2065,6 +2066,8 @@ input[type='color']:focus-visible {
   flex-direction: column;
   gap: 14px;
   padding: 20px;
+  min-height: 0;
+  overflow: auto;
   background: var(--panel2);
   border-right: 1px solid var(--line);
   min-height: 0;
@@ -4369,4 +4372,33 @@ textarea.input,
 
 @media (prefers-reduced-motion: reduce) {
   .plan__shimmer { animation: none; }
+}
+
+/* Design audit 2026-12-12 (EditorStory board): the chrome the first mouse walkthrough flagged */
+.titlebar {
+  padding-left: 80px; /* the board starts its content at 80 px, clear of the traffic lights (14–66 px) */
+}
+
+.transport .btn--ghost,
+.transport select.input {
+  color: var(--text2); /* ghost controls in the transport read as secondary, like the board */
+}
+
+.transport .btn--ghost.btn--on {
+  color: var(--text);
+}
+
+.transport select.input {
+  height: 32px; /* the same 32 px control as the buttons beside it */
+  background: transparent;
+  border-color: var(--line2);
+}
+
+.seg.seg--sm button {
+  line-height: 16px;
+  color: var(--text2);
+}
+
+.seg.seg--sm button[aria-pressed='true'] {
+  color: var(--text);
 }
