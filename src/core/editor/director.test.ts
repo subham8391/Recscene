@@ -99,3 +99,28 @@ describe('applyPlan', () => {
     expect(describeStep({ kind: 'cut', startMs: 6000, endMs: 7000, note: 'at the end of the intro' }).chip).toBe('Cut')
   })
 })
+
+describe('recipes (S6)', () => {
+  it('rebases times to fractions and back, within a frame', async () => {
+    const { recipeFrom, applyRecipe, recipeFileName, recipeFromJson } = await import('./director')
+    const steps: PlanStep[] = [
+      { kind: 'addZoom', startMs: 30000, endMs: 33000, note: 'Zoomed' },
+      { kind: 'cursor', startMs: 0, endMs: 6000, hidden: true, note: 'Hid the cursor' },
+      { kind: 'captions', show: true, size: 1.3, note: 'Captions' },
+      { kind: 'aiVoice', atMs: 60000, text: 'Hello', voiceId: 'nova', note: 'Voice' }
+    ]
+    const r = recipeFrom(' Onboarding treatment ', 'zoom on the sidebar', steps, 120000, new Date('2026-12-12T00:00:00Z'))
+    expect(r.name).toBe('Onboarding treatment')
+    expect(r.steps[0]).toMatchObject({ startMs: 0.25, endMs: 0.275 })
+    expect(r.steps[3]).toMatchObject({ atMs: 0.5 })
+    const back = applyRecipe(r, 60000)
+    expect(back[0]).toMatchObject({ startMs: 15000, endMs: 16500 })
+    expect(back[1]).toMatchObject({ startMs: 0, endMs: 3000, hidden: true })
+    expect(back[2]).toEqual(steps[2])
+    expect(back[3]).toMatchObject({ atMs: 30000 })
+    expect(recipeFileName('Bug report: short/long?')).toBe('Bug report- short-long-.json')
+    expect(recipeFromJson(JSON.parse(JSON.stringify(r)))?.steps).toHaveLength(4)
+    expect(recipeFromJson({ name: 'x', steps: [{ kind: 'fly' }, { kind: 'camera', hidden: true }] })?.steps).toHaveLength(1)
+    expect(recipeFromJson('nope')).toBeNull()
+  })
+})

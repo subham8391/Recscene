@@ -215,6 +215,7 @@ export function Settings(): React.JSX.Element {
               </Row>
             )}
             <Row label="Check the Director" sub={directorNote ?? 'Asks the chosen model whether it is ready.'}><button type="button" className="sel" onClick={checkDirector}>Check</button></Row>
+            <Row label="Open recipes folder" sub="Plans the Director applied and you kept, as JSON files; they appear under Recipes in ⌘K."><button type="button" className="sel" onClick={() => void window.recscene.director.openRecipes()}>Open</button></Row>
             <Row label="Share diagnostics info" sub="App version, macOS, Mac model, camera and mic names, permissions. Copied to the clipboard."><button type="button" className="sel" onClick={() => void window.recscene.settings.copyDiagnostics().then(() => setNote('Diagnostics information copied to the clipboard'))}>Copy report</button></Row>
             <Row label="Log level" sub="What the app writes to ~/Library/Logs/Recscene/recscene.log (5 MB, two backups)."><Seg value={s.logLevel} options={[{ v: 0, l: 'Errors' }, { v: 1, l: 'Warnings' }, { v: 2, l: 'Info' }, { v: 3, l: 'Debug' }]} onChange={(v) => set({ logLevel: v })} /></Row>
             <Row label="Open log folder" sub="recscene.log and its two backups."><button type="button" className="sel" onClick={() => void window.recscene.settings.openLogs()}>Open</button></Row>
