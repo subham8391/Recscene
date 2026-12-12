@@ -92,10 +92,11 @@ import { Timeline, type TrackId, type TrackVisibility } from './Timeline'
 import { Disclosure } from './Disclosure'
 import { outputRatio } from '@core/editor/aspect'
 import { sceneCards, TIMELINE_MODE_KEY, timelineModeFrom, type SceneCard, type TimelineMode } from '@core/editor/story'
-import { isFreshRecording, openingSummary, passSummary, withoutAutomaticChanges, type Summary } from '@core/editor/summary'
+import { isFreshRecording, NOTHING_AUTOMATIC, openingSummary, passSummary, withoutAutomaticChanges, type Summary } from '@core/editor/summary'
 import { applyPlan, describeStep, directorPromise, directorSettingsFrom, planSummaryText, projectBrief, type DirectorScope, type DirectorSettings, type PlanStep } from '@core/editor/director'
 import { shareTarget } from '@core/editor/shareTargets'
 import { applyCheckFix, runChecks, type CheckContext } from '@core/editor/checks'
+import { highlightCut, highlightSummary, openingHighlight, type HighlightInput } from '@core/editor/highlight'
 import type { ShareTargetId } from '@core/editor/shareTargets'
 import type { ExportSettings } from '@core/editor/exportSettings'
 import { Toasts, type PlainToast } from './Toast'
@@ -125,7 +126,9 @@ interface Props {
 /** The editor shell (specs 48–79) around an open project. */
 export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.Element {
   const [prefs, setPrefs] = useEditorPrefs()
-  const [history, setHistory] = useState(() => createHistory(opened.project))
+  // Spec S2: a fresh vertical recording over 45 s opens already cut to 15 s, as one history step over the original.
+  const openingCut = useMemo(() => openingHighlight(opened.project, opened.markers), [opened])
+  const [history, setHistory] = useState(() => (openingCut ? record(createHistory(opened.project), { ...openingCut.project, updatedAt: new Date().toISOString() }) : createHistory(opened.project)))
   const project = history.present
   const [pb, setPb] = useState<PlaybackState>(() => initialPlayback(prefs.playbackLoop))
   const [preview, setPreview] = useState<number | null>(null)
@@ -150,10 +153,15 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
   const [director, setDirector] = useState<DirectorSettings>(() => directorSettingsFrom({}))
   const [speedOpen, setSpeedOpen] = useState(false)
   const [aspectOpen, setAspectOpen] = useState(false)
-  const [saved, setSaved] = useState<{ at: string | null; dirty: boolean; toast: string | null }>({ at: opened.project.lastSavedAt ?? null, dirty: false, toast: null })
+  const [saved, setSaved] = useState<{ at: string | null; dirty: boolean; toast: string | null }>({ at: opened.project.lastSavedAt ?? null, dirty: !!openingCut, toast: null })
   const [toast, setToast] = useState<PlainToast | null>(null)
   // Design system (Toast): the summary card when a fresh recording opens, and after an Enhance pass or a Director plan.
-  const [summary, setSummary] = useState<Summary | null>(() => (isFreshRecording(opened.project) ? openingSummary(opened.project) : null))
+  const [summary, setSummary] = useState<Summary | null>(() => {
+    if (!isFreshRecording(opened.project)) return null
+    const opening = openingSummary(opened.project)
+    if (!openingCut) return opening
+    return { lead: opening.lead || 'Made it a scene.', text: `${opening.text === NOTHING_AUTOMATIC ? '' : opening.text + ' '}${highlightSummary(openingCut.result, 15000)}`, actions: [{ id: 'review', label: 'Review' }, { id: 'undoAll', label: 'Undo all' }] }
+  })
   const [sourceDurationMs, setSourceDurationMs] = useState(opened.project.recording.durationMs)
   const [selectedClipId, setSelectedClipId] = useState<string | null>(null)
   const [draftClips, setDraftClips] = useState<Clip[] | null>(null)
@@ -572,7 +580,16 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     sourceDurationMs,
     defaultZoomLevel,
     fillers: (c: readonly Clip[]): Clip[] => (project.transcript ? cutRanges(c, fillerRangesAt(project.transcript.words, c, project.config.fillerLevel)) : [...c]),
-    pauses: (c: readonly Clip[]): Clip[] => (project.transcript ? [...longPauses(project.transcript.words, c)].sort((a, b) => b.startMs - a.startMs).reduce((acc, p) => tightenPause(acc, p), [...c]) : [...c])
+    pauses: (c: readonly Clip[]): Clip[] => (project.transcript ? [...longPauses(project.transcript.words, c)].sort((a, b) => b.startMs - a.startMs).reduce((acc, p) => tightenPause(acc, p), [...c]) : [...c]),
+    highlight: (c: readonly Clip[], targetMs: number): Clip[] => highlightCut(c, sourceDurationMs, targetMs, highlightInput).clips
+  }
+  // Spec S2: the 15-second cut from the beats the recording already has; one edit, reported in the summary card.
+  const highlightInput: HighlightInput = { clicks: project.recording.clicks, flags: [...project.meta.recordingFlags, ...opened.markers.map((m) => m.timeMs)], words: project.transcript?.words ?? null, typing, zooms }
+  const highlightTo = (targetMs: number): void => {
+    const r = highlightCut(clips, sourceDurationMs, targetMs, highlightInput)
+    edit({ ...project, clips: r.clips })
+    setSummary({ lead: 'Highlight.', text: highlightSummary(r, targetMs), actions: [{ id: 'review', label: 'Review' }, { id: 'undo', label: 'Undo' }] })
+    setTimelineMode('story')
   }
   // Spec S1: everything the export checks look at, from the state the editor already holds.
   const checkContext = (target: ShareTargetId, settings: Pick<ExportSettings, 'format'>): CheckContext => ({
@@ -1250,6 +1267,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
               fillers={project.transcript ? { count: fillerRangesAt(project.transcript.words, clips, project.config.fillerLevel).length, pauses: longPauses(project.transcript.words, clips).length, language: languageName(project.transcript.language) } : null}
               voiceOverCount={voiceOvers.length}
               onConfig={(patch) => edit({ ...project, config: { ...project.config, ...patch } })}
+              onHighlight={sourceDurationMs > 5000 ? highlightTo : null}
+              outputMs={durationMs}
               onRemoveAll={() => {
                 if (!project.transcript) return
                 const ranges = fillerRangesAt(project.transcript.words, clips, project.config.fillerLevel)
@@ -1517,6 +1536,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           thumbnail={() => stage.current?.frameAsPng(270) ?? Promise.reject(new Error('No frame'))}
           checksFor={(target, settings) => runChecks(project, checkContext(target, settings))}
           onFixCheck={(check) => {
+            if (check.fix?.highlightMs) { setExporting(false); highlightTo(check.fix.highlightMs); return }
             if (check.fix?.action) { setExporting(false); run(check.fix.action); return }
             const next = applyCheckFix(check, project, checkContext('custom', { format: 'mp4' }))
             if (next) { edit(next); notify('Fixed: ' + check.text.split(' · ')[0]) }

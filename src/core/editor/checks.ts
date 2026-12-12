@@ -10,6 +10,7 @@ import { MIN_ZOOM_MS, removeZoom, updateZoom } from './zooms'
 import type { TimeRange } from './speech'
 import type { ShareTargetId } from './shareTargets'
 import type { ExportSettings } from './exportSettings'
+import { highlightTargetFor } from './highlight'
 
 export type CheckLevel = 'ok' | 'look' | 'show'
 export type CheckId = 'zoomAcrossCut' | 'captionUnderCamera' | 'silenceEdges' | 'cursorLeavesFrame' | 'tooLong' | 'textTooSmall' | 'typingAtOneX' | 'cameraHidden' | 'unfinished'
@@ -18,6 +19,8 @@ export interface CheckFix {
   label: string
   /** An editor action id, when the fix is one; else the fix is an edit `applyCheckFix` returns. */
   action?: string
+  /** Spec S2: the fix is the highlight cut to this length. */
+  highlightMs?: number
 }
 
 export interface Check {
@@ -144,7 +147,7 @@ export function runChecks(p: Project, ctx: CheckContext): Check[] {
 
   const limit = TARGET_LIMITS_MS[ctx.target]
   out.push(limit !== undefined && total > limit
-    ? { id: 'tooLong', level: 'show', text: `${clock(total)} is longer than ${TARGET_NAMES[ctx.target]} allow (${clock(limit)})`, fix: { label: 'Highlight…', action: 'autoHighlight' } }
+    ? { id: 'tooLong', level: 'show', text: `${clock(total)} is longer than ${TARGET_NAMES[ctx.target]} allow (${clock(limit)})`, fix: { label: 'Highlight…', highlightMs: highlightTargetFor(limit) } }
     : { id: 'tooLong', level: 'ok', text: limit !== undefined ? `${clock(total)} fits ${TARGET_NAMES[ctx.target]}` : 'No length limit for this target' })
 
   const small = ctx.ratio < 1 && p.recording.screen.width > SMALL_TEXT_WIDTH && !p.zooms.some((z) => !z.isDisabled)
