@@ -16,7 +16,7 @@ One JSON object per line on stdin (commands) and stdout (events). Commands are a
 | --- | --- |
 | `{"cmd":"ping"}` | `{"event":"pong","version":"0.1.0"}` |
 | `{"cmd":"permissions","request":false}` | `{"event":"permissions","screen":true,"inputMonitoring":false,"accessibility":false,"microphone":"granted"}` |
-| `{"cmd":"list"}` | `{"event":"targets","displays":[…],"windows":[…],"apps":[{"pid":…,"name":"Safari","bundleId":"com.apple.Safari"}]}` |
+| `{"cmd":"list"}` | `{"event":"targets","displays":[…],"windows":[{"id":…,"onScreen":false,…}],"apps":[{"pid":…,"name":"Safari","bundleId":"com.apple.Safari"}]}` — windows on other Spaces and minimised ones are listed with `onScreen` false; a window capture follows the window wherever it is |
 | `{"cmd":"devices"}` | `{"event":"devices","devices":[{"id":"…","name":"Subham's iPhone","model":"iOS Device"}]}` — spec 6: USB-connected iPhones and iPads (CoreMediaIO screen-capture devices are enabled first) |
 | `{"cmd":"cameras"}` | `{"event":"cameras","cameras":[{"id":"…","name":"FaceTime HD Camera","maxHeight":1920}]}` |
 | `{"cmd":"start","target":…,"outputDir":"/path/Name.recscene","mic":false,"systemAudio":false,"fps":60,"showCursor":false,"codec":"h264","excludeProcessIds":[],"audioBundleIds":[],"micAutoGain":true,"micEnhance":false,"camera":null,"cameraMaxHeight":1080}` | `{"event":"started","outputDir":"…","width":3600,"height":2338}` |
