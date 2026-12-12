@@ -97,6 +97,8 @@ import { applyPlan, describeStep, directorPromise, directorSettingsFrom, planSum
 import { shareTarget } from '@core/editor/shareTargets'
 import { applyCheckFix, runChecks, type CheckContext } from '@core/editor/checks'
 import { highlightCut, highlightSummary, openingHighlight, type HighlightInput } from '@core/editor/highlight'
+import { posterOutputMs, posterSourceMs } from '@core/editor/poster'
+import { drawPoster } from './posterDraw'
 import type { ShareTargetId } from '@core/editor/shareTargets'
 import type { ExportSettings } from '@core/editor/exportSettings'
 import { Toasts, type PlainToast } from './Toast'
@@ -397,8 +399,8 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
     setSaved({ at: lastSavedAt, dirty: false, toast: 'Project saved' })
     window.setTimeout(() => setSaved((s) => ({ ...s, toast: null })), 2000)
     // The projects home shows the edited look: cache a small frame next to the project file.
-    void stage.current?.frameAsPng(360).then((png) => window.recscene.library.saveThumbnail(opened.projectDir, png)).catch(() => undefined)
-  }, [project, opened.projectDir])
+    void drawPoster(project, opened.media.screen, opened.media.assets, backgroundImage ? backgroundImageUrl : null, posterSourceMs(project, project.clips), 360).then((png) => window.recscene.library.saveThumbnail(opened.projectDir, png)).catch(() => undefined)
+  }, [project, opened.projectDir, backgroundImage, backgroundImageUrl, opened.media.assets, opened.media.screen])
 
   /** Back to the projects home; unsaved work is saved first (spec 73 autosaves anyway). */
   const closeProject = useCallback(async () => {
@@ -658,6 +660,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
         case 'toggleTimeline': return setLayout((l) => toggleTimeline(l))
         case 'toggleStoryTracks': return setTimelineMode(timelineMode === 'story' ? 'tracks' : 'story')
         case 'autoHighlight': return void (setPanel('enhance'), setSelectedClipId(null), setSelectedZoomId(null), setSelectedLayoutId(null), setSelectedMaskId(null))
+        case 'setPosterFrame': return void (edit({ ...project, config: { ...project.config, posterMs: Math.round(pb.timeMs) } }), notify('Poster frame set', { label: 'Automatic', run: () => edit({ ...project, config: { ...project.config, posterMs: null } }) }))
         case 'togglePreviewMode': return setLayout((l) => togglePreview(l))
         case 'toggleWaveform': return setPrefs({ hideAudioWaveform: !prefs.hideAudioWaveform })
         case 'toggleSmoothWaveform': return setPrefs({ enableSmoothWaveform: !prefs.enableSmoothWaveform })
@@ -1488,6 +1491,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           cards={cards}
           screenUrl={opened.media.screen}
           onRestoreCard={restoreCard}
+          posterMs={posterOutputMs(project, clips)}
         />
       )}
 
@@ -1533,7 +1537,7 @@ export function Editor({ opened, notice, onDismissNotice }: Props): React.JSX.El
           durationMs={durationMs}
           aspect={aspect}
           counts={{ zooms: zooms.length, masks: masks.length, layouts: layouts.length }}
-          thumbnail={() => stage.current?.frameAsPng(270) ?? Promise.reject(new Error('No frame'))}
+          thumbnail={() => drawPoster(project, opened.media.screen, opened.media.assets, backgroundImage ? backgroundImageUrl : null, posterSourceMs(project, clips), 270)}
           checksFor={(target, settings) => runChecks(project, checkContext(target, settings))}
           onFixCheck={(check) => {
             if (check.fix?.highlightMs) { setExporting(false); highlightTo(check.fix.highlightMs); return }

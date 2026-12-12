@@ -76,6 +76,8 @@ export interface ProjectConfig extends CursorConfig, BackgroundConfig, CameraCon
   alwaysKeepZoomedIn: boolean
   /** Spec 123. */
   screenMovementSpring: { stiffness: number; damping: number; mass: number }
+  /** Spec S3: a pinned poster frame, in output milliseconds; unset means the automatic pick. */
+  posterMs?: number | null
 }
 
 export const defaultProjectConfig: ProjectConfig = {

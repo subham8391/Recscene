@@ -4269,3 +4269,17 @@ textarea.input,
   background: var(--record-soft, var(--accentSoft));
   font-size: 12px;
 }
+
+/* Poster frame (spec S3): the card holding the still that stands for the project */
+.scene__poster {
+  position: absolute;
+  right: 8px;
+  top: 6px;
+  font-size: 10px;
+  line-height: 13px;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font-weight: 500;
+}

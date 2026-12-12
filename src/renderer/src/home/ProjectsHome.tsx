@@ -70,7 +70,7 @@ async function loadLibrary(): Promise<Library> {
 }
 
 /** Draws one frame of the footage at up to 480×270 so a project without a cached thumbnail gets one. */
-async function drawThumbnail(screenUrl: string): Promise<ArrayBuffer> {
+async function drawThumbnail(screenUrl: string, atMs = 1000): Promise<ArrayBuffer> {
   const video = document.createElement('video')
   video.crossOrigin = 'anonymous'
   video.muted = true
@@ -80,7 +80,7 @@ async function drawThumbnail(screenUrl: string): Promise<ArrayBuffer> {
     video.onloadedmetadata = () => resolve()
     video.onerror = () => reject(new Error('Video failed to load'))
   })
-  video.currentTime = Math.min(1, Math.max(0, video.duration / 2))
+  video.currentTime = Math.min(Math.max(0, video.duration - 0.05), Math.max(0, atMs / 1000))
   await new Promise<void>((resolve, reject) => {
     video.onseeked = () => resolve()
     video.onerror = () => reject(new Error('Video failed to seek'))
@@ -144,7 +144,7 @@ export function ProjectsHome({ version, notice, onDismissNotice }: Props): React
     if (!next) return
     q.busy = true
     q.tried.add(next.projectDir)
-    void drawThumbnail(next.screen)
+    void drawThumbnail(next.screen, next.posterMs)
       .then((png) => window.recscene.library.saveThumbnail(next.projectDir, png))
       .then((url) => setLib((l) => (l ? { ...l, projects: l.projects.map((p) => (p.projectDir === next.projectDir ? { ...p, thumbnail: url } : p)) } : l)))
       .catch(() => setLib((l) => (l ? { ...l } : l)))
