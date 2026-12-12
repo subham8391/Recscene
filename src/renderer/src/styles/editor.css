@@ -934,7 +934,8 @@
   color: var(--text3);
 }
 
-.target {
+/* Zoom picker (the manual target point); the export dialog's share rows are .target */
+.aim {
   position: relative;
   width: 100%;
   border-radius: 8px;
@@ -943,14 +944,14 @@
   cursor: crosshair;
 }
 
-.target__frame {
+.aim__frame {
   width: 100%;
   height: 100%;
   object-fit: fill;
   pointer-events: none;
 }
 
-.target__dot {
+.aim__dot {
   position: absolute;
   width: 14px;
   height: 14px;
