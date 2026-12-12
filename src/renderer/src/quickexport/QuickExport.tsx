@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { outputDurationMs } from '@core/editor/clips'
 import { outputRatio } from '@core/editor/aspect'
-import { exportSettingsFrom, formatSeconds, outputSize, remainingSeconds, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
+import { exportSettingsFrom, formatSeconds, outputSizeFor, remainingSeconds, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
 import { formatClock } from '@core/recordingPicker'
 import { runExport } from '../editor/exportEngine'
 
@@ -29,7 +29,7 @@ export function QuickExport(): React.JSX.Element {
   const project = opened.project
   const durationMs = outputDurationMs(project.clips)
   const ratio = outputRatio(project.config.defaultOutputAspectRatio, project.recording.screen, project.config.backgroundPaddingRatio)
-  const size = outputSize(settings.height, ratio)
+  const size = outputSizeFor(settings, ratio)
 
   const start = (target: ExportTarget): void => {
     if (progress) return

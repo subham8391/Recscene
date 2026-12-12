@@ -53,7 +53,7 @@ export interface CheckContext {
 
 /** Output length each destination accepts, in milliseconds; null means no limit. */
 export const TARGET_LIMITS_MS: Partial<Record<ShareTargetId, number>> = { social: 140_000, chat: 300_000, docs: 30_000 }
-export const TARGET_NAMES: Record<ShareTargetId, string> = { youtube: 'YouTube', social: 'X and LinkedIn', chat: 'Slack or email', docs: 'Docs and GitHub', edit: 'editing apps', web: 'the web', custom: 'the custom settings' }
+export const TARGET_NAMES: Record<ShareTargetId, string> = { youtube: 'YouTube', social: 'X and LinkedIn', chat: 'Slack or email', docs: 'Docs and GitHub', edit: 'editing apps', web: 'the web', hero: 'a website hero', card: 'a feature card', custom: 'the custom settings' }
 
 export const EDGE_SILENCE_MS = 1500
 export const EDGE_KEEP_MS = 300

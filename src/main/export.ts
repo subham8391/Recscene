@@ -48,10 +48,18 @@ export class ExportService {
     ipcMain.handle('export:finish', (_e, id: string) => this.finish(id))
     ipcMain.handle('export:cancel', (_e, id: string) => this.cancel(id))
     ipcMain.handle('export:reveal', (_e, path: string) => shell.showItemInFolder(path))
+    // Spec S4: the Feature card target writes the poster frame as a PNG beside the movie.
+    ipcMain.handle('export:poster', (_e, moviePath: string, png: ArrayBuffer) => this.writePoster(moviePath, png))
   }
 
   private clipboardDir(): string {
     return join(app.getPath('temp'), 'recscene-clipboard-exports')
+  }
+
+  private async writePoster(moviePath: string, png: ArrayBuffer): Promise<string> {
+    const path = moviePath.replace(/\.[a-z0-9]+$/i, '') + ' poster.png'
+    await writeFile(path, Buffer.from(png))
+    return path
   }
 
   /** Picks the destination (a save dialog for files) and opens the temp video file. */

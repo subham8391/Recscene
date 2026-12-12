@@ -16,7 +16,7 @@ import { activeClickEffects, cursorAtRest, cursorBlurPx, cursorHotspot, cursorRo
 import { drawSprite } from './cursorSprites'
 import { frameByKey, layoutFrame } from '@core/editor/deviceFrames'
 import { screenBlurPx } from '@core/editor/camera'
-import { outputSize, videoBitrate, vp9Bitrate, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
+import { outputSizeFor, videoBitrate, vp9Bitrate, type ExportProgress, type ExportSettings, type ExportTarget } from '@core/editor/exportSettings'
 import { isLoupe, loupeGeometry, zoomAt, type ZoomRange } from '@core/editor/zooms'
 import { drawLoupe } from './loupeDraw'
 import { faceAt, followFace, trackedCrop, type FaceSample } from '@core/editor/faceTrack'
@@ -254,7 +254,7 @@ export async function runExport(
   const rec = project.recording.screen
   const cropped = crop ? { width: rec.width * crop.width, height: rec.height * crop.height } : rec
   const ratio = outputRatio(cfg.defaultOutputAspectRatio, cropped, cfg.backgroundPaddingRatio)
-  const size = outputSize(settings.height, ratio)
+  const size = outputSizeFor(settings, ratio)
   const totalMs = outputDurationMs(input.clips)
   const frames = Math.max(1, Math.ceil((totalMs / 1000) * settings.fps))
   const startedAt = Date.now()

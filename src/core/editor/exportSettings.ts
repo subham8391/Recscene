@@ -16,9 +16,11 @@ export interface ExportSettings {
   quality: ExportQuality
   /** Spec 234: a GIF that plays once. */
   gifDisableLoop: boolean
+  /** Spec S4: a fixed output frame (a hero or a card); the scene is laid out inside it. Overrides height and ratio. */
+  frame?: { width: number; height: number } | null
 }
 
-export const defaultExportSettings: ExportSettings = { format: 'mp4', height: 1080, fps: 30, quality: 'high', gifDisableLoop: false }
+export const defaultExportSettings: ExportSettings = { format: 'mp4', height: 1080, fps: 30, quality: 'high', gifDisableLoop: false, frame: null }
 
 export const QUALITY_OPTIONS: { id: ExportQuality; label: string; description: string }[] = [
   { id: 'web', label: 'Web (Low)', description: 'Good for sharing on the web, where quality is less important, increasing loading speed. Compression is clearly visible.' },
@@ -33,8 +35,14 @@ export function exportSettingsFrom(raw: unknown): ExportSettings {
     height: (RESOLUTIONS as readonly number[]).includes(r.height as number) ? (r.height as ExportHeight) : defaultExportSettings.height,
     fps: (FRAME_RATES as readonly number[]).includes(r.fps as number) ? (r.fps as ExportFps) : defaultExportSettings.fps,
     quality: r.quality === 'web' || r.quality === 'medium' || r.quality === 'high' ? r.quality : defaultExportSettings.quality,
-    gifDisableLoop: r.gifDisableLoop === true
+    gifDisableLoop: r.gifDisableLoop === true,
+    frame: frameFrom(r.frame)
   }
+}
+
+const frameFrom = (v: unknown): { width: number; height: number } | null => {
+  const f = v as { width?: unknown; height?: unknown } | null | undefined
+  return f && typeof f.width === 'number' && typeof f.height === 'number' && f.width >= 16 && f.height >= 16 ? { width: Math.round(f.width / 2) * 2, height: Math.round(f.height / 2) * 2 } : null
 }
 
 /** The file extension a format writes: ProRes goes in a QuickTime movie. */
@@ -56,6 +64,11 @@ export function outputSize(height: number, ratio: number): { width: number; heig
   const h = Math.round(height / 2) * 2
   const w = Math.round((h * ratio) / 2) * 2
   return { width: Math.max(2, w), height: Math.max(2, h) }
+}
+
+/** Spec S4: the frame when the settings fix one, else the height at the project's ratio. */
+export function outputSizeFor(settings: Pick<ExportSettings, 'height' | 'frame'>, ratio: number): { width: number; height: number } {
+  return settings.frame ? { ...settings.frame } : outputSize(settings.height, ratio)
 }
 
 /** Video bitrate in bits per second: tuned per quality at 1080p30 and scaled by pixels and frame rate. */
@@ -80,7 +93,7 @@ export interface ExportEstimate {
 }
 
 export function estimateExport(settings: ExportSettings, durationMs: number, ratio: number, renderFps = 20): ExportEstimate {
-  const size = outputSize(settings.height, ratio)
+  const size = outputSizeFor(settings, ratio)
   const frames = Math.max(1, Math.ceil((durationMs / 1000) * settings.fps))
   const bytes =
     settings.format === 'gif' ? frames * size.width * size.height * 0.12

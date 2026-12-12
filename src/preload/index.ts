@@ -198,7 +198,9 @@ const api = {
     encodeFinish: (id: string): Promise<{ durationMs: number; frames: number }> => ipcRenderer.invoke('export:encodeFinish', id) as Promise<{ durationMs: number; frames: number }>,
     finish: (id: string): Promise<{ path: string; durationMs: number | null }> => ipcRenderer.invoke('export:finish', id) as Promise<{ path: string; durationMs: number | null }>,
     cancel: (id: string): Promise<void> => ipcRenderer.invoke('export:cancel', id) as Promise<void>,
-    reveal: (path: string): Promise<void> => ipcRenderer.invoke('export:reveal', path) as Promise<void>
+    reveal: (path: string): Promise<void> => ipcRenderer.invoke('export:reveal', path) as Promise<void>,
+    /** Spec S4: writes the poster frame beside an exported movie. */
+    poster: (moviePath: string, png: ArrayBuffer): Promise<string> => ipcRenderer.invoke('export:poster', moviePath, png) as Promise<string>
   },
   picker: {
     state: (): Promise<PickerState> => ipcRenderer.invoke('picker:state') as Promise<PickerState>,
