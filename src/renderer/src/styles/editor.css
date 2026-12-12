@@ -4192,11 +4192,11 @@ textarea.input,
 }
 
 .seg.seg--sm button {
-  height: 20px;
-  min-height: 20px;
+  height: 18px; /* 24 px control: 1 px border and 2 px padding leave 18 px, as the board draws it */
+  min-height: 0;
   padding: 0 10px;
   font-size: 11px;
-  line-height: 20px;
+  line-height: 16px;
 }
 
 .rail__item span {
